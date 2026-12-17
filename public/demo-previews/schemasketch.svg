@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" fill="none">
+  <defs>
+    <linearGradient id="bg4" x1="0" y1="0" x2="1200" y2="675" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1c1917"/>
+      <stop offset="100%" stop-color="#292524"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="675" fill="url(#bg4)"/>
+  <circle cx="960" cy="480" r="240" fill="#f97316" fill-opacity="0.18"/>
+  <rect x="135" y="105" width="930" height="465" rx="22" fill="#18181b" stroke="#3f3f46" stroke-width="2"/>
+  <rect x="180" y="155" width="400" height="365" rx="14" fill="#27272a" stroke="#52525b"/>
+  <rect x="210" y="190" width="340" height="46" rx="8" fill="#18181b"/>
+  <rect x="210" y="255" width="340" height="46" rx="8" fill="#18181b"/>
+  <rect x="210" y="320" width="340" height="46" rx="8" fill="#18181b"/>
+  <rect x="210" y="395" width="180" height="46" rx="10" fill="#f97316"/>
+  <text x="300" y="424" text-anchor="middle" fill="#fff" font-family="system-ui, sans-serif" font-size="16" font-weight="800">GENERATE SQL</text>
+  <rect x="615" y="155" width="405" height="365" rx="14" fill="#09090b" stroke="#3f3f46"/>
+  <text x="645" y="210" fill="#fb923c" font-family="monospace" font-size="18">SELECT user_id, COUNT(*)</text>
+  <text x="645" y="245" fill="#e4e4e7" font-family="monospace" font-size="18">FROM vibe_sessions</text>
+  <text x="645" y="280" fill="#e4e4e7" font-family="monospace" font-size="18">WHERE shipped = true</text>
+  <text x="645" y="315" fill="#a1a1aa" font-family="monospace" font-size="18">GROUP BY 1 ORDER BY 2 DESC;</text>
+  <text x="645" y="455" fill="#f4f4f5" font-family="system-ui, sans-serif" font-size="24" font-weight="700">SchemaSketch</text>
+  <text x="645" y="488" fill="#a1a1aa" font-family="system-ui, sans-serif" font-size="16">Draw ER diagrams → instant Drizzle &amp; SQLite DDL</text>
+</svg>

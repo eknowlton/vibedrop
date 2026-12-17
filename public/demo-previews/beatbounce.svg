@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" fill="none">
+  <defs>
+    <linearGradient id="bg3" x1="0" y1="0" x2="1200" y2="675" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3b0764"/>
+      <stop offset="100%" stop-color="#172554"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="675" fill="url(#bg3)"/>
+  <circle cx="900" cy="180" r="240" fill="#ec4899" fill-opacity="0.22"/>
+  <circle cx="260" cy="520" r="220" fill="#8b5cf6" fill-opacity="0.22"/>
+  <rect x="140" y="95" width="920" height="485" rx="24" fill="#130d24" stroke="#4c1d95" stroke-width="2"/>
+  <rect x="190" y="150" width="820" height="270" rx="16" fill="#090614" stroke="#6d28d9"/>
+  <polygon points="360,340 430,210 500,340" fill="#f472b6" fill-opacity="0.85"/>
+  <polygon points="480,340 570,185 660,340" fill="#a78bfa" fill-opacity="0.85"/>
+  <circle cx="770" cy="255" r="54" fill="#fbbf24"/>
+  <rect x="190" y="450" width="250" height="80" rx="14" fill="#1f1638" stroke="#7c3aed"/>
+  <rect x="475" y="450" width="250" height="80" rx="14" fill="#1f1638" stroke="#7c3aed"/>
+  <rect x="760" y="450" width="250" height="80" rx="14" fill="#ec4899"/>
+  <text x="885" y="498" text-anchor="middle" fill="#fff" font-family="system-ui, sans-serif" font-size="20" font-weight="800">PLAY LEVEL 12</text>
+  <text x="220" y="496" fill="#f5d0fe" font-family="system-ui, sans-serif" font-size="20" font-weight="700">BeatBounce Arena</text>
+  <text x="505" y="496" fill="#c4b5fd" font-family="monospace" font-size="18">COMBO x32 • 140 BPM</text>
+</svg>

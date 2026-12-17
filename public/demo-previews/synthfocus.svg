@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" fill="none">
+  <defs>
+    <linearGradient id="bg2" x1="0" y1="0" x2="1200" y2="675" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#052e16"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="675" fill="url(#bg2)"/>
+  <circle cx="240" cy="180" r="210" fill="#10b981" fill-opacity="0.16"/>
+  <circle cx="960" cy="520" r="240" fill="#f59e0b" fill-opacity="0.14"/>
+  <rect x="130" y="100" width="940" height="475" rx="26" fill="#091512" stroke="#1e3a2f" stroke-width="2"/>
+  <rect x="180" y="155" width="380" height="365" rx="18" fill="#0f241d" stroke="#10b981" stroke-opacity="0.4"/>
+  <circle cx="370" cy="295" r="88" fill="#10b981" fill-opacity="0.15" stroke="#34d399" stroke-width="6"/>
+  <text x="370" y="308" text-anchor="middle" fill="#ecfdf5" font-family="monospace" font-size="38" font-weight="700">24:18</text>
+  <rect x="260" y="425" width="220" height="48" rx="24" fill="#10b981"/>
+  <text x="370" y="456" text-anchor="middle" fill="#052e16" font-family="system-ui, sans-serif" font-size="18" font-weight="800">LO-FI RAIN + FOCUS</text>
+  <rect x="600" y="155" width="420" height="170" rx="18" fill="#0f241d" stroke="#1e3a2f"/>
+  <rect x="635" y="195" width="16" height="90" rx="8" fill="#34d399"/>
+  <rect x="670" y="215" width="16" height="70" rx="8" fill="#34d399"/>
+  <rect x="705" y="185" width="16" height="100" rx="8" fill="#6ee7b7"/>
+  <rect x="740" y="225" width="16" height="60" rx="8" fill="#34d399"/>
+  <rect x="775" y="200" width="16" height="85" rx="8" fill="#fbbf24"/>
+  <rect x="810" y="230" width="16" height="55" rx="8" fill="#34d399"/>
+  <rect x="845" y="195" width="16" height="90" rx="8" fill="#6ee7b7"/>
+  <rect x="600" y="350" width="420" height="170" rx="18" fill="#0f241d" stroke="#1e3a2f"/>
+  <text x="635" y="410" fill="#ecfdf5" font-family="system-ui, sans-serif" font-size="26" font-weight="700">SynthFocus Garden</text>
+  <text x="635" y="450" fill="#86efac" font-family="system-ui, sans-serif" font-size="17">Procedural WebAudio beats that grow pixel plants</text>
+</svg>

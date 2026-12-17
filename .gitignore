@@ -1,0 +1,26 @@
+# Dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# Next.js & Cloudflare OpenNext
+/.next/
+/.open-next/
+/.wrangler/
+/out/
+/.test-dist/
+
+# Local database & uploaded screenshots
+/data/
+*.db
+*.db-journal
+*.db-wal
+
+# Environment variables
+.env
+.env*.local
+
+# Debug / OS
+npm-debug.log*
+.DS_Store
+next-env.d.ts
