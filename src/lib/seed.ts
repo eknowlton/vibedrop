@@ -1,22 +1,42 @@
 import type { Pool } from "pg";
 
-let seedPromise: Promise<void> | null = null;
+let seedChecked = false;
+let nodeSeedPromise: Promise<void> | null = null;
 
 export function resetSeedStateForTests(): void {
-  seedPromise = null;
+  seedChecked = false;
+  nodeSeedPromise = null;
 }
 
 export async function ensureSeedData(pool: Pool): Promise<void> {
-  if (process.env.DISABLE_AUTO_SEED === "true") {
+  if (process.env.DISABLE_AUTO_SEED === "true" || seedChecked) {
     return;
   }
-  if (!seedPromise) {
-    seedPromise = runSeed(pool).catch((err) => {
-      seedPromise = null;
-      throw err;
-    });
+
+  const inWorker = Boolean(
+    (globalThis as Record<symbol, unknown>)[
+      Symbol.for("__cloudflare-context__")
+    ],
+  );
+
+  // Never share an in-flight seed promise across Cloudflare Worker requests.
+  if (inWorker) {
+    await runSeed(pool);
+    seedChecked = true;
+    return;
   }
-  await seedPromise;
+
+  if (!nodeSeedPromise) {
+    nodeSeedPromise = runSeed(pool)
+      .then(() => {
+        seedChecked = true;
+      })
+      .catch((err) => {
+        nodeSeedPromise = null;
+        throw err;
+      });
+  }
+  await nodeSeedPromise;
 }
 
 async function runSeed(pool: Pool): Promise<void> {

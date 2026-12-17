@@ -7,56 +7,99 @@ export interface Queryable {
   ): Promise<{ rows: R[]; rowCount: number | null }>;
 }
 
-let cachedPool: Pool | null = null;
-let cachedConnString: string | null = null;
-let initPromise: Promise<void> | null = null;
+const CLOUDFLARE_CONTEXT_SYMBOL = Symbol.for("__cloudflare-context__");
 
-async function resolveConnectionString(): Promise<string> {
+interface CloudflareContextLike {
+  env?: {
+    HYPERDRIVE?: { connectionString?: string };
+  };
+  ctx?: object;
+}
+
+function getCloudflareRequestContext(): CloudflareContextLike | null {
   try {
-    const { getCloudflareContext } = await import("@opennextjs/cloudflare");
-    const ctx = await getCloudflareContext({ async: true });
-    const hyperdrive = (
-      ctx?.env as { HYPERDRIVE?: { connectionString?: string } } | undefined
-    )?.HYPERDRIVE;
-    if (hyperdrive?.connectionString) {
-      return hyperdrive.connectionString;
+    const store = (globalThis as Record<symbol, unknown>)[
+      CLOUDFLARE_CONTEXT_SYMBOL
+    ] as CloudflareContextLike | undefined;
+    if (store && typeof store === "object") {
+      return store;
     }
   } catch {
-    // Not running inside Cloudflare Workers
+    // Ignore outside Cloudflare runtime
   }
+  return null;
+}
 
+// In Cloudflare Workers, I/O objects (TCP sockets) cannot be shared across HTTP requests.
+// Keying pools by the per-request ExecutionContext guarantees isolation within a single request.
+const requestPools = new WeakMap<object, Pool>();
+
+let nodeCachedPool: Pool | null = null;
+let nodeCachedConnString: string | null = null;
+let schemaVerified = false;
+let nodeInitPromise: Promise<void> | null = null;
+
+function resolveConnectionString(cfCtx: CloudflareContextLike | null): string {
+  const hyperdriveConn = cfCtx?.env?.HYPERDRIVE?.connectionString;
+  if (hyperdriveConn) {
+    return hyperdriveConn;
+  }
   return (
     process.env.DATABASE_URL?.trim() ||
     "postgresql://vibedrop:vibedrop@127.0.0.1:5432/vibedrop"
   );
 }
 
-export async function getDbPool(): Promise<Pool> {
-  const connectionString = await resolveConnectionString();
-  if (cachedPool && cachedConnString === connectionString) {
-    return cachedPool;
-  }
-
-  if (cachedPool) {
-    await cachedPool.end().catch(() => undefined);
-  }
-
-  cachedPool = new Pool({
+function createManagedPool(connectionString: string, inWorker: boolean): Pool {
+  const pool = new Pool({
     connectionString,
-    max: 5,
+    max: inWorker ? 3 : 10,
+    idleTimeoutMillis: inWorker ? 0 : 10_000,
+    connectionTimeoutMillis: 8_000,
+    allowExitOnIdle: true,
   });
-  cachedConnString = connectionString;
-  initPromise = null;
-  return cachedPool;
+  // Prevent unhandled EventEmitter errors on idle socket resets from crashing Workers.
+  pool.on("error", (err) => {
+    console.error("PostgreSQL pool error:", err);
+  });
+  return pool;
+}
+
+export async function getDbPool(): Promise<Pool> {
+  const cfCtx = getCloudflareRequestContext();
+  const connectionString = resolveConnectionString(cfCtx);
+
+  if (cfCtx?.ctx) {
+    const existing = requestPools.get(cfCtx.ctx);
+    if (existing) return existing;
+    const pool = createManagedPool(connectionString, true);
+    requestPools.set(cfCtx.ctx, pool);
+    return pool;
+  }
+
+  if (nodeCachedPool && nodeCachedConnString === connectionString) {
+    return nodeCachedPool;
+  }
+
+  if (nodeCachedPool) {
+    await nodeCachedPool.end().catch(() => undefined);
+  }
+
+  nodeCachedPool = createManagedPool(connectionString, false);
+  nodeCachedConnString = connectionString;
+  schemaVerified = false;
+  nodeInitPromise = null;
+  return nodeCachedPool;
 }
 
 export async function resetDbForTests(): Promise<void> {
-  if (cachedPool) {
-    await cachedPool.end().catch(() => undefined);
+  if (nodeCachedPool) {
+    await nodeCachedPool.end().catch(() => undefined);
   }
-  cachedPool = null;
-  cachedConnString = null;
-  initPromise = null;
+  nodeCachedPool = null;
+  nodeCachedConnString = null;
+  schemaVerified = false;
+  nodeInitPromise = null;
 }
 
 export async function withTransaction<T>(
@@ -77,7 +120,29 @@ export async function withTransaction<T>(
   }
 }
 
+async function isSchemaAlreadyPresent(pool: Pool): Promise<boolean> {
+  const res = await pool.query<{
+    has_users_role: boolean;
+    has_points: boolean;
+    has_uploads: boolean;
+  }>(`
+    SELECT
+      EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'role'
+      ) AS has_users_role,
+      to_regclass('public.app_points') IS NOT NULL AS has_points,
+      to_regclass('public.uploaded_images') IS NOT NULL AS has_uploads
+  `);
+  const row = res.rows[0];
+  return Boolean(row?.has_users_role && row?.has_points && row?.has_uploads);
+}
+
 async function runSchemaMigrations(pool: Pool): Promise<void> {
+  if (await isSchemaAlreadyPresent(pool)) {
+    return;
+  }
+
   await pool.query(`
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
@@ -165,12 +230,27 @@ async function runSchemaMigrations(pool: Pool): Promise<void> {
 
 export async function ensureDbSchema(): Promise<Pool> {
   const pool = await getDbPool();
-  if (!initPromise) {
-    initPromise = runSchemaMigrations(pool).catch((err) => {
-      initPromise = null;
-      throw err;
-    });
+  if (schemaVerified) {
+    return pool;
   }
-  await initPromise;
+
+  // Never share an in-flight migration promise across separate Cloudflare Worker requests.
+  if (getCloudflareRequestContext()?.ctx) {
+    await runSchemaMigrations(pool);
+    schemaVerified = true;
+    return pool;
+  }
+
+  if (!nodeInitPromise) {
+    nodeInitPromise = runSchemaMigrations(pool)
+      .then(() => {
+        schemaVerified = true;
+      })
+      .catch((err) => {
+        nodeInitPromise = null;
+        throw err;
+      });
+  }
+  await nodeInitPromise;
   return pool;
 }
