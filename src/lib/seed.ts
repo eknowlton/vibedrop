@@ -1,4 +1,4 @@
-import type { Client } from "@libsql/client";
+import type { Pool } from "pg";
 
 let seedPromise: Promise<void> | null = null;
 
@@ -6,12 +6,12 @@ export function resetSeedStateForTests(): void {
   seedPromise = null;
 }
 
-export async function ensureSeedData(client: Client): Promise<void> {
+export async function ensureSeedData(pool: Pool): Promise<void> {
   if (process.env.DISABLE_AUTO_SEED === "true") {
     return;
   }
   if (!seedPromise) {
-    seedPromise = runSeed(client).catch((err) => {
+    seedPromise = runSeed(pool).catch((err) => {
       seedPromise = null;
       throw err;
     });
@@ -19,8 +19,10 @@ export async function ensureSeedData(client: Client): Promise<void> {
   await seedPromise;
 }
 
-async function runSeed(client: Client): Promise<void> {
-  const existing = await client.execute("SELECT COUNT(*) AS count FROM apps");
+async function runSeed(pool: Pool): Promise<void> {
+  const existing = await pool.query<{ count: string }>(
+    "SELECT COUNT(*)::text AS count FROM apps",
+  );
   const count = Number(existing.rows[0]?.count ?? 0);
   if (count > 0) return;
 
@@ -64,10 +66,11 @@ async function runSeed(client: Client): Promise<void> {
   ];
 
   for (const u of users) {
-    await client.execute({
-      sql: `INSERT OR IGNORE INTO users (id, handle, name, email, avatar_url, provider, provider_account_id, bio, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      args: [
+    await pool.query(
+      `INSERT INTO users (id, handle, name, email, avatar_url, provider, provider_account_id, role, bio, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'user', $8, $9)
+       ON CONFLICT (id) DO NOTHING`,
+      [
         u.id,
         u.handle,
         u.name,
@@ -78,7 +81,7 @@ async function runSeed(client: Client): Promise<void> {
         u.bio,
         u.created_at,
       ],
-    });
+    );
   }
 
   const apps = [
@@ -153,10 +156,11 @@ async function runSeed(client: Client): Promise<void> {
   ];
 
   for (const a of apps) {
-    await client.execute({
-      sql: `INSERT INTO apps (id, slug, title, tagline, description, live_url, repo_url, category, vibe_tools, prompt_notes, screenshots, author_id, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      args: [
+    await pool.query(
+      `INSERT INTO apps (id, slug, title, tagline, description, live_url, repo_url, category, vibe_tools, prompt_notes, screenshots, author_id, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11::jsonb, $12, $13, $14)
+       ON CONFLICT (id) DO NOTHING`,
+      [
         a.id,
         a.slug,
         a.title,
@@ -172,7 +176,7 @@ async function runSeed(client: Client): Promise<void> {
         a.created_at,
         a.created_at,
       ],
-    });
+    );
   }
 
   const votes = [
@@ -188,10 +192,12 @@ async function runSeed(client: Client): Promise<void> {
   ];
 
   for (const v of votes) {
-    await client.execute({
-      sql: `INSERT INTO votes (app_id, user_id, value, created_at) VALUES (?, ?, ?, ?)`,
-      args: [v.app_id, v.user_id, v.value, hoursAgo(2)],
-    });
+    await pool.query(
+      `INSERT INTO votes (app_id, user_id, value, created_at)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (app_id, user_id) DO NOTHING`,
+      [v.app_id, v.user_id, v.value, hoursAgo(2)],
+    );
   }
 
   const points = [
@@ -254,11 +260,12 @@ async function runSeed(client: Client): Promise<void> {
   ];
 
   for (const p of points) {
-    await client.execute({
-      sql: `INSERT INTO app_points (id, app_id, author_id, kind, body, created_at)
-            VALUES (?, ?, ?, ?, ?, ?)`,
-      args: [p.id, p.app_id, p.author_id, p.kind, p.body, p.created_at],
-    });
+    await pool.query(
+      `INSERT INTO app_points (id, app_id, author_id, kind, body, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (id) DO NOTHING`,
+      [p.id, p.app_id, p.author_id, p.kind, p.body, p.created_at],
+    );
   }
 
   const pointVotes = [
@@ -278,19 +285,22 @@ async function runSeed(client: Client): Promise<void> {
   ];
 
   for (const pv of pointVotes) {
-    await client.execute({
-      sql: `INSERT INTO point_votes (point_id, user_id, value, created_at) VALUES (?, ?, ?, ?)`,
-      args: [pv.point_id, pv.user_id, pv.value, hoursAgo(1)],
-    });
+    await pool.query(
+      `INSERT INTO point_votes (point_id, user_id, value, created_at)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (point_id, user_id) DO NOTHING`,
+      [pv.point_id, pv.user_id, pv.value, hoursAgo(1)],
+    );
   }
 
-  // Sync aggregate counts cleanly
-  await client.executeMultiple(`
+  await pool.query(`
     UPDATE app_points
     SET
       upvotes_count = (SELECT COUNT(*) FROM point_votes WHERE point_votes.point_id = app_points.id AND point_votes.value = 1),
       downvotes_count = (SELECT COUNT(*) FROM point_votes WHERE point_votes.point_id = app_points.id AND point_votes.value = -1);
+  `);
 
+  await pool.query(`
     UPDATE apps
     SET
       upvotes_count = (SELECT COUNT(*) FROM votes WHERE votes.app_id = apps.id AND votes.value = 1),

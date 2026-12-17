@@ -3,7 +3,7 @@ import path from "node:path";
 import { ensureDbSchema } from "./db";
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5MB
-const MAX_DB_FALLBACK_BYTES = 2 * 1024 * 1024; // 2MB when stored in SQL fallback
+const MAX_DB_FALLBACK_BYTES = 2 * 1024 * 1024; // 2MB when stored in Postgres BYTEA
 
 const ALLOWED_TYPES: Record<string, { ext: string; mime: string }> = {
   png: { ext: "png", mime: "image/png" },
@@ -33,9 +33,10 @@ async function getR2Bucket(): Promise<R2LikeBucket | null> {
   }
 }
 
-function isLocalFileStorageMode(): boolean {
-  const dbUrl = process.env.DATABASE_URL?.trim() || "file:./data/vibedrop.db";
-  return dbUrl.startsWith("file:");
+function shouldUseLocalFilesystem(): boolean {
+  if (process.env.UPLOAD_STORAGE === "db") return false;
+  if (process.env.UPLOAD_STORAGE === "fs") return true;
+  return process.env.NODE_ENV !== "production";
 }
 
 export function getUploadDir(): string {
@@ -125,7 +126,7 @@ export async function saveUploadedImage(
     return { url: `/api/uploads/${filename}`, filename };
   }
 
-  if (isLocalFileStorageMode()) {
+  if (shouldUseLocalFilesystem()) {
     const fs = await import("node:fs/promises");
     const dir = getUploadDir();
     await fs.mkdir(dir, { recursive: true });
@@ -140,11 +141,11 @@ export async function saveUploadedImage(
     );
   }
 
-  const db = await ensureDbSchema();
-  await db.execute({
-    sql: "INSERT INTO uploaded_images (filename, mime, data, created_at) VALUES (?, ?, ?, ?)",
-    args: [filename, format.mime, bytes, new Date().toISOString()],
-  });
+  const pool = await ensureDbSchema();
+  await pool.query(
+    "INSERT INTO uploaded_images (filename, mime, data, created_at) VALUES ($1, $2, $3, $4)",
+    [filename, format.mime, Buffer.from(bytes), new Date().toISOString()],
+  );
   return { url: `/api/uploads/${filename}`, filename };
 }
 
@@ -165,39 +166,41 @@ export async function readUploadedImage(
     }
   }
 
-  if (isLocalFileStorageMode()) {
+  if (shouldUseLocalFilesystem()) {
     try {
       const fs = await import("node:fs/promises");
       const filePath = path.join(/*turbopackIgnore: true*/ getUploadDir(), safeName);
       const data = await fs.readFile(filePath);
       return { data: new Uint8Array(data), mime };
     } catch {
-      return null;
+      // Fall through to Postgres check
     }
   }
 
-  const db = await ensureDbSchema();
-  const res = await db.execute({
-    sql: "SELECT data, mime FROM uploaded_images WHERE filename = ? LIMIT 1",
-    args: [safeName],
-  });
+  const pool = await ensureDbSchema();
+  const res = await pool.query(
+    "SELECT data, mime FROM uploaded_images WHERE filename = $1 LIMIT 1",
+    [safeName],
+  );
   const row = res.rows[0];
   if (!row || !row.data) return null;
 
   const rawData = row.data;
-  let bytes: Uint8Array;
   if (rawData instanceof Uint8Array) {
-    bytes = rawData;
-  } else if (rawData instanceof ArrayBuffer) {
-    bytes = new Uint8Array(rawData);
-  } else if (ArrayBuffer.isView(rawData)) {
-    bytes = new Uint8Array(
-      rawData.buffer,
-      rawData.byteOffset,
-      rawData.byteLength,
-    );
-  } else {
-    return null;
+    return { data: rawData, mime: String(row.mime || mime) };
   }
-  return { data: bytes, mime: String(row.mime || mime) };
+  if (rawData instanceof ArrayBuffer) {
+    return { data: new Uint8Array(rawData), mime: String(row.mime || mime) };
+  }
+  if (ArrayBuffer.isView(rawData)) {
+    return {
+      data: new Uint8Array(
+        rawData.buffer,
+        rawData.byteOffset,
+        rawData.byteLength,
+      ),
+      mime: String(row.mime || mime),
+    };
+  }
+  return null;
 }

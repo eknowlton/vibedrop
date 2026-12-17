@@ -14,10 +14,10 @@
     "cf-typegen": "wrangler types --env-interface CloudflareEnv ./cloudflare-env.d.ts"
   },
   "dependencies": {
-    "@libsql/client": "^0.15.15",
     "lucide-react": "^0.511.0",
     "next": "^16.5.2",
     "next-auth": "^5.0.0-beta.32",
+    "pg": "^8.23.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "zod": "^3.25.0"
@@ -26,6 +26,7 @@
     "@opennextjs/cloudflare": "^1.21.1",
     "@tailwindcss/postcss": "^4.1.0",
     "@types/node": "^24.0.0",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "tailwindcss": "^4.1.0",

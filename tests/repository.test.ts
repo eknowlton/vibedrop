@@ -1,10 +1,7 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { afterEach, beforeEach, describe, it } from "node:test";
+import { after, beforeEach, describe, it } from "node:test";
 import { computeHotScore } from "../src/lib/constants";
-import { resetDbForTests } from "../src/lib/db";
+import { ensureDbSchema, resetDbForTests } from "../src/lib/db";
 import {
   castPointVote,
   castVote,
@@ -24,22 +21,6 @@ import {
 import { resetSeedStateForTests } from "../src/lib/seed";
 import { detectImageFormat } from "../src/lib/uploads";
 import { createAppSchema, createPointSchema } from "../src/lib/validation";
-
-let tempDir: string;
-
-beforeEach(() => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "vibedrop-test-"));
-  process.env.DATABASE_URL = `file:${path.join(tempDir, "test.db")}`;
-  process.env.DISABLE_AUTO_SEED = "true";
-  resetDbForTests();
-  resetSeedStateForTests();
-});
-
-afterEach(() => {
-  resetDbForTests();
-  resetSeedStateForTests();
-  fs.rmSync(tempDir, { recursive: true, force: true });
-});
 
 describe("Ranking & Validation", () => {
   it("computes higher hot score for fresher or higher-voted apps", () => {
@@ -81,7 +62,25 @@ describe("Ranking & Validation", () => {
   });
 });
 
-describe("Repository flows", () => {
+describe("PostgreSQL Repository flows", () => {
+  beforeEach(async () => {
+    process.env.DATABASE_URL =
+      process.env.TEST_DATABASE_URL ||
+      process.env.DATABASE_URL ||
+      "postgresql://vibedrop:vibedrop@127.0.0.1:5432/vibedrop";
+    process.env.DISABLE_AUTO_SEED = "true";
+    resetSeedStateForTests();
+    const pool = await ensureDbSchema();
+    await pool.query(
+      "TRUNCATE TABLE point_votes, app_points, votes, apps, users, uploaded_images RESTART IDENTITY CASCADE",
+    );
+  });
+
+  after(async () => {
+    await resetDbForTests();
+    resetSeedStateForTests();
+  });
+
   it("creates users, apps, votes, and top-5 pros/cons with voting accurately", async () => {
     const maker = await upsertOAuthUser({
       provider: "github",
@@ -121,7 +120,6 @@ describe("Repository flows", () => {
     assert.equal(created.netScore, 1);
     assert.equal(created.userVote, 1);
 
-    // Reviewer downvotes, switches to upvote, then clears vote
     const down = await castVote(created.slug, reviewer.id, -1);
     assert.equal(down?.upvotesCount, 1);
     assert.equal(down?.downvotesCount, 1);
@@ -136,7 +134,6 @@ describe("Repository flows", () => {
     assert.equal(cleared?.upvotesCount, 1);
     assert.equal(cleared?.netScore, 1);
 
-    // Add 7 pros and 6 cons; verify only top-rated 5 of each are returned
     const proIds: string[] = [];
     for (let i = 1; i <= 7; i++) {
       const parsedPoint = createPointSchema.parse({
@@ -148,7 +145,6 @@ describe("Repository flows", () => {
       proIds.push(res.pointId);
     }
 
-    // Downvote Pro #1 and Pro #2 so they drop out of top 5, and upvote Pro #7
     await castPointVote(created.slug, proIds[0], maker.id, -1);
     await castPointVote(created.slug, proIds[0], thirdUser.id, -1);
     await castPointVote(created.slug, proIds[1], maker.id, -1);
@@ -179,7 +175,6 @@ describe("Repository flows", () => {
     assert.equal(fetched?.prosCount, 7);
     assert.equal(fetched?.consCount, 6);
 
-    // Non-author non-maker cannot delete a point; point author can delete
     const deniedPointDel = await deleteAppPoint(
       created.slug,
       proIds[6],
@@ -195,7 +190,6 @@ describe("Repository flows", () => {
     assert.ok(allowedPointDel);
     assert.equal(allowedPointDel.totalProsCount, 6);
 
-    // Filtering by tool & category works
     const filtered = await listApps({
       category: "Creative",
       tool: "Antigravity",
@@ -203,7 +197,6 @@ describe("Repository flows", () => {
     assert.equal(filtered.length, 1);
     assert.equal(filtered[0].id, created.id);
 
-    // Non-owner cannot delete; owner can delete
     const deniedDelete = await deleteApp(created.slug, reviewer.id);
     assert.equal(deniedDelete, "forbidden");
 
@@ -256,7 +249,6 @@ describe("Repository flows", () => {
       screenshots: [],
     });
 
-    // Regular non-owner cannot edit
     const forbiddenEdit = await updateApp(app.slug, regularUser.id, {
       title: "Hijacked Title",
       tagline: "Should not succeed",
@@ -268,7 +260,6 @@ describe("Repository flows", () => {
     });
     assert.equal(forbiddenEdit.status, "forbidden");
 
-    // Maker can edit their own submission; slug stays stable
     const makerEdit = await updateApp(app.slug, maker.id, {
       title: "Updated Build Title",
       tagline: "Updated tagline by the maker",
@@ -287,7 +278,6 @@ describe("Repository flows", () => {
       assert.equal(makerEdit.app.category, "AI & Agents");
     }
 
-    // Admin can edit any user's submission
     const adminEdit = await updateApp(app.slug, envAdmin.id, {
       title: "Admin Curated Title",
       tagline: "Edited cleanly by an admin",
@@ -302,7 +292,6 @@ describe("Repository flows", () => {
       assert.equal(adminEdit.app.title, "Admin Curated Title");
     }
 
-    // Admin can moderate a pro/con posted by another user and delete any submission
     const pointRes = await createAppPoint(app.slug, regularUser.id, {
       kind: "con",
       body: "Spammy con that needs moderation",

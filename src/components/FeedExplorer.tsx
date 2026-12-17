@@ -1,7 +1,6 @@
 "use client";
 
-import { ArrowRight, Clock, Flame, Search, Trophy } from "lucide-react";
-import Link from "next/link";
+import { Clock, Flame, Search, Trophy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
   APP_CATEGORIES,
@@ -18,15 +17,11 @@ interface FeedExplorerProps {
   initialApps: AppListing[];
   initialPagination: PaginationMeta;
   basePath?: string;
-  lockedSort?: FeedSort;
   initialSort?: FeedSort;
   initialTimeframe?: Timeframe;
   initialCategory?: string;
   initialTool?: string;
   initialSearch?: string;
-  showTimeframeFilter?: boolean;
-  showRanks?: boolean;
-  paginate?: boolean;
 }
 
 const SORT_OPTIONS: { id: FeedSort; label: string; icon: typeof Flame }[] = [
@@ -39,19 +34,15 @@ export function FeedExplorer({
   initialApps,
   initialPagination,
   basePath = "/",
-  lockedSort,
   initialSort = "hot",
   initialTimeframe = "all",
   initialCategory = "all",
   initialTool = "all",
   initialSearch = "",
-  showTimeframeFilter = false,
-  showRanks = false,
-  paginate = true,
 }: FeedExplorerProps) {
   const [apps, setApps] = useState<AppListing[]>(initialApps);
   const [pagination, setPagination] = useState<PaginationMeta>(initialPagination);
-  const [sort, setSort] = useState<FeedSort>(lockedSort ?? initialSort);
+  const [sort, setSort] = useState<FeedSort>(initialSort);
   const [timeframe, setTimeframe] = useState<Timeframe>(initialTimeframe);
   const [category, setCategory] = useState<string>(initialCategory);
   const [tool, setTool] = useState<string>(initialTool);
@@ -72,12 +63,12 @@ export function FeedExplorer({
       setLoading(true);
       try {
         const params = new URLSearchParams();
-        if (!lockedSort) params.set("sort", sort);
+        if (sort !== "hot") params.set("sort", sort);
         if (timeframe !== "all") params.set("timeframe", timeframe);
         if (category !== "all") params.set("category", category);
         if (tool !== "all") params.set("tool", tool);
         if (search.trim()) params.set("q", search.trim());
-        if (paginate && page > 1) params.set("page", String(page));
+        if (page > 1) params.set("page", String(page));
 
         const nextUrl = params.toString()
           ? `${basePath}?${params.toString()}`
@@ -85,8 +76,8 @@ export function FeedExplorer({
         window.history.replaceState(null, "", nextUrl);
 
         const apiParams = new URLSearchParams(params);
-        apiParams.set("sort", lockedSort ?? sort);
-        apiParams.set("page", paginate ? String(page) : "1");
+        apiParams.set("sort", sort);
+        apiParams.set("page", String(page));
         apiParams.set("pageSize", String(pagination.pageSize));
 
         const res = await fetch(`/api/apps?${apiParams.toString()}`, {
@@ -111,7 +102,7 @@ export function FeedExplorer({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [sort, timeframe, category, tool, search, page, lockedSort, basePath, pagination.pageSize, paginate]);
+  }, [sort, timeframe, category, tool, search, page, basePath, pagination.pageSize]);
 
   function updateSort(nextSort: FeedSort) {
     setSort(nextSort);
@@ -143,64 +134,35 @@ export function FeedExplorer({
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  const activeSort = lockedSort ?? sort;
-  const shouldShowTimeframe = showTimeframeFilter || activeSort === "top";
-
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          {!lockedSort ? (
-            <div className="inline-flex rounded-xl border border-zinc-800 bg-zinc-950 p-1">
-              {SORT_OPTIONS.map((opt) => {
-                const Icon = opt.icon;
-                const active = sort === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => updateSort(opt.id)}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-sm font-semibold transition ${
-                      active
-                        ? "bg-zinc-800 text-white shadow-sm"
-                        : "text-zinc-400 hover:text-zinc-200"
+          <div className="inline-flex rounded-xl border border-zinc-800 bg-zinc-950 p-1">
+            {SORT_OPTIONS.map((opt) => {
+              const Icon = opt.icon;
+              const active = sort === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => updateSort(opt.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-sm font-semibold transition ${
+                    active
+                      ? "bg-zinc-800 text-white shadow-sm"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  <Icon
+                    className={`h-4 w-4 ${
+                      active ? "text-amber-400" : "text-zinc-500"
                     }`}
-                  >
-                    <Icon
-                      className={`h-4 w-4 ${
-                        active ? "text-amber-400" : "text-zinc-500"
-                      }`}
-                    />
-                    <span>{opt.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          ) : shouldShowTimeframe ? (
-            <div className="inline-flex flex-wrap rounded-xl border border-zinc-800 bg-zinc-950 p-1">
-              {TOP_TIMEFRAMES.map((tf) => {
-                const active = timeframe === tf.id;
-                return (
-                  <button
-                    key={tf.id}
-                    type="button"
-                    onClick={() => updateTimeframe(tf.id)}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:text-sm ${
-                      active
-                        ? "bg-zinc-800 text-white shadow-sm"
-                        : "text-zinc-400 hover:text-zinc-200"
-                    }`}
-                  >
-                    {tf.label}
-                  </button>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="text-xs font-medium text-zinc-400">
-              {pagination.totalItems} {pagination.totalItems === 1 ? "build" : "builds"}
-            </div>
-          )}
+                  />
+                  <span>{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
 
           <div className="flex flex-1 flex-col gap-2 sm:max-w-md sm:flex-row">
             <div className="relative flex-1">
@@ -230,7 +192,7 @@ export function FeedExplorer({
           </div>
         </div>
 
-        {!lockedSort && shouldShowTimeframe && (
+        {sort === "top" && (
           <div className="flex flex-wrap items-center gap-2 border-t border-zinc-800/70 pt-3">
             <span className="text-xs font-semibold text-zinc-400">Window:</span>
             {TOP_TIMEFRAMES.map((tf) => (
@@ -304,7 +266,7 @@ export function FeedExplorer({
               key={app.id}
               app={app}
               rank={
-                showRanks
+                sort === "top"
                   ? (pagination.page - 1) * pagination.pageSize + index + 1
                   : undefined
               }
@@ -313,40 +275,11 @@ export function FeedExplorer({
         </div>
       )}
 
-      {paginate ? (
-        <Pagination
-          pagination={pagination}
-          onPageChange={handlePageChange}
-          itemLabel="apps"
-        />
-      ) : (
-        <div className="flex flex-col items-center justify-between gap-3 rounded-2xl border border-zinc-800/80 bg-zinc-900/40 px-4 py-3 text-xs text-zinc-400 sm:flex-row">
-          <span>
-            Showing top {Math.min(pagination.pageSize, apps.length)} of{" "}
-            <span className="font-semibold text-zinc-200">
-              {pagination.totalItems}
-            </span>{" "}
-            matching builds
-          </span>
-          <div className="flex flex-wrap items-center gap-3">
-            <Link
-              href="/top"
-              className="inline-flex items-center gap-1 font-semibold text-amber-300 transition hover:text-amber-200"
-            >
-              <span>Browse all Top Voted</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-            <span className="text-zinc-700">•</span>
-            <Link
-              href="/new"
-              className="inline-flex items-center gap-1 font-semibold text-sky-300 transition hover:text-sky-200"
-            >
-              <span>Browse all Newest</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-        </div>
-      )}
+      <Pagination
+        pagination={pagination}
+        onPageChange={handlePageChange}
+        itemLabel="apps"
+      />
     </div>
   );
 }

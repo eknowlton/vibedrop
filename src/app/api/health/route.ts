@@ -3,8 +3,8 @@ import { ensureDbSchema } from "@/lib/db";
 
 export async function GET() {
   try {
-    const db = await ensureDbSchema();
-    await db.execute("SELECT 1");
+    const pool = await ensureDbSchema();
+    await pool.query("SELECT 1");
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error("Healthcheck failed:", err);
