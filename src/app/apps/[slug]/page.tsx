@@ -3,11 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { auth } from "@/auth";
 import { DeleteAppButton } from "@/components/DeleteAppButton";
+import { GitHubRepositoryStats } from "@/components/GitHubRepositoryStats";
 import { ProsConsSection } from "@/components/ProsConsSection";
 import { ScreenshotGallery } from "@/components/ScreenshotGallery";
 import { VibeToolChip } from "@/components/TagBadge";
 import { VoteControl } from "@/components/VoteControl";
 import { formatRelativeTime } from "@/lib/constants";
+import { getGitHubRepositoryStats } from "@/lib/github";
 import { canDeleteApp, canEditApp, isAdmin } from "@/lib/permissions";
 import {
   getAppBySlugOrId,
@@ -33,7 +35,10 @@ export default async function AppDetailPage(props: {
     notFound();
   }
 
-  const topPoints = await listTopProsAndCons(app.id, app.author.id, viewerId);
+  const [topPoints, githubStats] = await Promise.all([
+    listTopProsAndCons(app.id, app.author.id, viewerId),
+    getGitHubRepositoryStats(app.repoUrl),
+  ]);
   const allowEdit = canEditApp(viewer, app.author.id);
   const allowDelete = canDeleteApp(viewer, app.author.id);
   const viewerIsAdmin = isAdmin(viewer);
@@ -67,20 +72,21 @@ export default async function AppDetailPage(props: {
       </div>
 
       <header className="rounded-3xl border border-zinc-800 bg-zinc-900/60 p-6 sm:p-8">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
-          <div className="self-start">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-3 sm:flex sm:flex-row sm:items-start sm:gap-5">
+          <div className="order-3 col-start-2 self-start justify-self-end sm:order-none">
             <VoteControl
               slug={app.slug}
               initialNetScore={app.netScore}
               initialUpvotes={app.upvotesCount}
               initialDownvotes={app.downvotesCount}
               initialUserVote={app.userVote}
+              orientation="responsive"
             />
           </div>
 
-          <div className="min-w-0 flex-1 space-y-4">
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
+          <div className="contents sm:block sm:min-w-0 sm:flex-1 sm:space-y-4">
+            <div className="contents sm:block sm:space-y-2">
+              <div className="order-1 col-span-2 flex flex-wrap items-center gap-2 sm:order-none">
                 <span className="rounded-lg border border-violet-500/30 bg-violet-500/10 px-2.5 py-0.5 text-xs font-semibold text-violet-300">
                   {app.category}
                 </span>
@@ -90,19 +96,21 @@ export default async function AppDetailPage(props: {
                 </span>
               </div>
 
-              <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+              <h1 className="order-2 col-start-1 self-center text-2xl font-extrabold tracking-tight text-white sm:order-none sm:text-3xl">
                 {app.title}
               </h1>
-              <p className="text-base text-zinc-300">{app.tagline}</p>
+              <p className="order-4 col-span-2 text-base text-zinc-300 sm:order-none">
+                {app.tagline}
+              </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="order-5 col-span-2 flex flex-wrap items-center gap-2 sm:order-none">
               {app.vibeTools.map((tool) => (
                 <VibeToolChip key={tool} tool={tool} />
               ))}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-4 border-t border-zinc-800 pt-4">
+            <div className="order-6 col-span-2 flex flex-wrap items-center justify-between gap-4 border-t border-zinc-800 pt-4 sm:order-none">
               <Link
                 href={`/u/${app.author.handle}`}
                 className="flex items-center gap-2.5 text-sm font-medium text-zinc-200 hover:text-white"
@@ -150,6 +158,8 @@ export default async function AppDetailPage(props: {
           </div>
         </div>
       </header>
+
+      <GitHubRepositoryStats stats={githubStats} />
 
       <ScreenshotGallery screenshots={app.screenshots} title={app.title} />
 

@@ -16,32 +16,31 @@ export function AppCard({ app, rank }: { app: AppListing; rank?: number }) {
   const previewSrc = app.screenshots[0] ?? null;
 
   return (
-    <article className="group flex flex-col gap-4 rounded-2xl border border-zinc-800/90 bg-zinc-900/50 p-4 transition hover:border-zinc-700 hover:bg-zinc-900/80 sm:flex-row sm:items-stretch sm:p-5">
-      <div className="flex items-start justify-between gap-3 sm:flex-col sm:items-center sm:justify-start">
+    <article className="group grid grid-cols-[minmax(0,1fr)_auto] gap-3 rounded-2xl border border-zinc-800/90 bg-zinc-900/50 p-4 transition hover:border-zinc-700 hover:bg-zinc-900/80 sm:flex sm:flex-row sm:items-stretch sm:gap-4 sm:p-5">
+      <div className="contents sm:flex sm:flex-col sm:items-center sm:justify-start sm:gap-3">
         {typeof rank === "number" && (
           <span
-            className={`inline-flex h-7 min-w-9 items-center justify-center rounded-lg border px-2 text-xs font-extrabold tabular-nums ${getRankStyle(rank)}`}
+            className={`hidden h-7 min-w-9 items-center justify-center rounded-lg border px-2 text-xs font-extrabold tabular-nums sm:inline-flex ${getRankStyle(rank)}`}
           >
             #{rank}
           </span>
         )}
-        <VoteControl
-          slug={app.slug}
-          initialNetScore={app.netScore}
-          initialUpvotes={app.upvotesCount}
-          initialDownvotes={app.downvotesCount}
-          initialUserVote={app.userVote}
-        />
-
-        <span className="inline-flex items-center rounded-lg border border-violet-500/30 bg-violet-500/10 px-2.5 py-1 text-xs font-medium text-violet-300 sm:hidden">
-          {app.category}
-        </span>
+        <div className="order-3 col-start-2 self-start justify-self-end sm:order-none">
+          <VoteControl
+            slug={app.slug}
+            initialNetScore={app.netScore}
+            initialUpvotes={app.upvotesCount}
+            initialDownvotes={app.downvotesCount}
+            initialUserVote={app.userVote}
+            orientation="responsive"
+          />
+        </div>
       </div>
 
       {previewSrc ? (
         <Link
           href={`/apps/${app.slug}`}
-          className="relative aspect-video w-full shrink-0 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 sm:w-56"
+          className="relative order-1 col-span-2 aspect-video w-full shrink-0 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 sm:order-none sm:w-56"
         >
           <img
             src={previewSrc}
@@ -52,36 +51,45 @@ export function AppCard({ app, rank }: { app: AppListing; rank?: number }) {
       ) : (
         <Link
           href={`/apps/${app.slug}`}
-          className="flex aspect-video w-full shrink-0 items-center justify-center rounded-xl border border-zinc-800 bg-gradient-to-br from-zinc-900 to-zinc-950 text-zinc-600 sm:w-56"
+          className="order-1 col-span-2 flex aspect-video w-full shrink-0 items-center justify-center rounded-xl border border-zinc-800 bg-gradient-to-br from-zinc-900 to-zinc-950 text-zinc-600 sm:order-none sm:w-56"
         >
           <Sparkles className="h-8 w-8" />
         </Link>
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col justify-between gap-3">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
+      <div className="contents sm:flex sm:min-w-0 sm:flex-1 sm:flex-col sm:justify-between sm:gap-3">
+        <div className="contents sm:block">
+          <div className="order-2 col-start-1 flex min-w-0 flex-wrap items-center gap-2 self-center sm:order-none">
+            {typeof rank === "number" && (
+              <span
+                className={`inline-flex h-6 min-w-8 items-center justify-center rounded-lg border px-1.5 text-xs font-extrabold tabular-nums sm:hidden ${getRankStyle(rank)}`}
+              >
+                #{rank}
+              </span>
+            )}
             <Link
               href={`/apps/${app.slug}`}
               className="text-lg font-bold tracking-tight text-white transition hover:text-violet-300"
             >
               {app.title}
             </Link>
-            <span className="hidden items-center rounded-lg border border-violet-500/30 bg-violet-500/10 px-2 py-0.5 text-[11px] font-semibold text-violet-300 sm:inline-flex">
+            <span className="inline-flex items-center rounded-lg border border-violet-500/30 bg-violet-500/10 px-2 py-0.5 text-[11px] font-semibold text-violet-300">
               {app.category}
             </span>
           </div>
 
-          <p className="mt-1 line-clamp-2 text-sm text-zinc-300">{app.tagline}</p>
+          <div className="order-4 col-span-2 min-w-0 sm:order-none">
+            <p className="line-clamp-2 text-sm text-zinc-300 sm:mt-1">{app.tagline}</p>
 
-          <div className="mt-3 flex flex-wrap items-center gap-1.5">
-            {app.vibeTools.map((tool) => (
-              <VibeToolChip key={tool} tool={tool} />
-            ))}
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              {app.vibeTools.map((tool) => (
+                <VibeToolChip key={tool} tool={tool} />
+              ))}
+            </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-800/70 pt-3 text-xs text-zinc-400">
+        <div className="order-5 col-span-2 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-800/70 pt-3 text-xs text-zinc-400 sm:order-none">
           <div className="flex items-center gap-2">
             <Link
               href={`/u/${app.author.handle}`}

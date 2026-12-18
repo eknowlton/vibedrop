@@ -9,6 +9,7 @@ import {
   type AppCategory,
   type VibeTool,
 } from "@/lib/constants";
+import { trackEvent } from "@/lib/analytics";
 import type { AppListing } from "@/lib/types";
 
 interface SubmitAppFormProps {
@@ -140,6 +141,9 @@ export function SubmitAppForm({
         throw new Error(fieldErrors || data.error || "Submission failed");
       }
 
+      trackEvent("app_submission", {
+        submission_type: isEdit ? "edit" : "new",
+      });
       router.push(`/apps/${data.app.slug}`);
       router.refresh();
     } catch (err) {

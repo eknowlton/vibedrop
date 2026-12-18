@@ -12,6 +12,7 @@ import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { trackEvent } from "@/lib/analytics";
 import { formatRelativeTime, type PointKind } from "@/lib/constants";
 import type { AppPoint, TopProsConsResult } from "@/lib/types";
 
@@ -316,6 +317,10 @@ export function ProsConsSection({
       if (json.topData) {
         setData(json.topData);
       }
+      trackEvent("pros_cons_vote", {
+        point_type: "community_point",
+        vote: nextVote === 0 ? "removed" : nextVote === 1 ? "upvote" : "downvote",
+      });
     } finally {
       setBusyPointId(null);
     }
@@ -331,6 +336,7 @@ export function ProsConsSection({
     if (!res.ok) {
       throw new Error(json.error || "Failed to add");
     }
+    trackEvent("pros_cons_submission", { point_type: kind });
     if (json.topData) {
       setData(json.topData);
       const list: AppPoint[] =

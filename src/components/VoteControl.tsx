@@ -4,6 +4,7 @@ import { ArrowBigDown, ArrowBigUp } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { trackEvent } from "@/lib/analytics";
 
 interface VoteControlProps {
   slug: string;
@@ -11,7 +12,7 @@ interface VoteControlProps {
   initialUpvotes: number;
   initialDownvotes: number;
   initialUserVote: 1 | -1 | 0;
-  orientation?: "vertical" | "horizontal";
+  orientation?: "vertical" | "horizontal" | "responsive";
 }
 
 export function VoteControl({
@@ -79,6 +80,9 @@ export function VoteControl({
       setDownvotes(data.downvotesCount);
       setNetScore(data.netScore);
       setUserVote(data.userVote);
+      trackEvent("app_vote", {
+        vote: nextVote === 0 ? "removed" : nextVote === 1 ? "upvote" : "downvote",
+      });
     } catch {
       setUserVote(prev.userVote);
       setUpvotes(prev.upvotes);
@@ -89,15 +93,16 @@ export function VoteControl({
     }
   }
 
-  const isHorizontal = orientation === "horizontal";
+  const orientationClasses =
+    orientation === "horizontal"
+      ? "inline-flex items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900/90 p-1"
+      : orientation === "responsive"
+        ? "flex flex-row items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900/90 p-1 md:flex-col md:gap-0.5 md:p-1.5"
+        : "flex flex-col items-center gap-0.5 rounded-xl border border-zinc-800 bg-zinc-900/90 p-1.5";
 
   return (
     <div
-      className={
-        isHorizontal
-          ? "inline-flex items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900/90 p-1"
-          : "flex flex-col items-center gap-0.5 rounded-xl border border-zinc-800 bg-zinc-900/90 p-1.5"
-      }
+      className={orientationClasses}
       title={`${upvotes} upvotes • ${downvotes} downvotes`}
     >
       <button
