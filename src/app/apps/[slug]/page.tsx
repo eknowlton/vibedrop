@@ -9,7 +9,6 @@ import { ScreenshotGallery } from "@/components/ScreenshotGallery";
 import { VibeToolChip } from "@/components/TagBadge";
 import { VoteControl } from "@/components/VoteControl";
 import { formatRelativeTime } from "@/lib/constants";
-import { getGitHubRepositoryStats } from "@/lib/github";
 import { canDeleteApp, canEditApp, isAdmin } from "@/lib/permissions";
 import {
   getAppBySlugOrId,
@@ -35,10 +34,7 @@ export default async function AppDetailPage(props: {
     notFound();
   }
 
-  const [topPoints, githubStats] = await Promise.all([
-    listTopProsAndCons(app.id, app.author.id, viewerId),
-    getGitHubRepositoryStats(app.repoUrl),
-  ]);
+  const topPoints = await listTopProsAndCons(app.id, app.author.id, viewerId);
   const allowEdit = canEditApp(viewer, app.author.id);
   const allowDelete = canDeleteApp(viewer, app.author.id);
   const viewerIsAdmin = isAdmin(viewer);
@@ -159,7 +155,7 @@ export default async function AppDetailPage(props: {
         </div>
       </header>
 
-      <GitHubRepositoryStats stats={githubStats} />
+      <GitHubRepositoryStats repoUrl={app.repoUrl} />
 
       <ScreenshotGallery screenshots={app.screenshots} title={app.title} />
 

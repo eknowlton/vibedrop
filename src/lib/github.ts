@@ -8,22 +8,23 @@ export interface GitHubForkSummary {
   repository: string;
 }
 
-export type GitHubRepositoryStats =
-  | {
-      status: "available";
-      owner: string;
-      repository: string;
-      fullName: string;
-      stars: number;
-      forksCount: number;
-      forks: GitHubForkSummary[] | null;
-    }
-  | { status: "unavailable" }
-  | null;
+export interface GitHubRepositoryMetadata {
+  owner: string;
+  repository: string;
+  fullName: string;
+  stars: number;
+  forksCount: number;
+}
 
 const GITHUB_API_BASE = "https://api.github.com";
-const CACHE_SECONDS = 60 * 60;
+const CACHE_MS = 60 * 60 * 1000;
 const MAX_FORKS_TO_SHOW = 5;
+const MAX_CACHED_RESPONSES = 256;
+const responseCache = new Map<
+  string,
+  { expiresAt: number; value: unknown }
+>();
+const inFlightRequests = new Map<string, Promise<unknown>>();
 
 export function getGitHubRepositoryCoordinates(
   repositoryUrl: string | null,
@@ -87,8 +88,47 @@ function parseRepositoryStats(value: unknown) {
   };
 }
 
-function parseForks(value: unknown): GitHubForkSummary[] | null {
-  if (!Array.isArray(value)) return null;
+async function getCachedJson(url: string): Promise<unknown> {
+  const cached = responseCache.get(url);
+  if (cached && cached.expiresAt > Date.now()) return cached.value;
+
+  const pendingRequest = inFlightRequests.get(url);
+  if (pendingRequest) return pendingRequest;
+
+  const request = fetch(url, {
+    headers: {
+      Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+    },
+  }).then(async (response) => {
+    if (!response.ok) {
+      throw new Error(`GitHub API request failed with status ${response.status}`);
+    }
+
+    return response.json();
+  });
+
+  inFlightRequests.set(url, request);
+  try {
+    const value = await request;
+    for (const [cacheKey, entry] of responseCache) {
+      if (entry.expiresAt <= Date.now()) responseCache.delete(cacheKey);
+    }
+    if (responseCache.size >= MAX_CACHED_RESPONSES) {
+      const oldestKey = responseCache.keys().next().value;
+      if (oldestKey) responseCache.delete(oldestKey);
+    }
+    responseCache.set(url, { value, expiresAt: Date.now() + CACHE_MS });
+    return value;
+  } finally {
+    inFlightRequests.delete(url);
+  }
+}
+
+function parseForks(value: unknown): GitHubForkSummary[] {
+  if (!Array.isArray(value)) {
+    throw new Error("GitHub returned invalid fork data");
+  }
 
   return value.flatMap((fork): GitHubForkSummary[] => {
     if (
@@ -104,65 +144,32 @@ function parseForks(value: unknown): GitHubForkSummary[] | null {
   });
 }
 
-export async function getGitHubRepositoryStats(
+function getRepositoryPath(coordinates: GitHubRepositoryCoordinates) {
+  return `${encodeURIComponent(coordinates.owner)}/${encodeURIComponent(coordinates.repository)}`;
+}
+
+export async function getGitHubRepositoryMetadata(
   repositoryUrl: string | null,
-): Promise<GitHubRepositoryStats> {
+): Promise<GitHubRepositoryMetadata | null> {
   const coordinates = getGitHubRepositoryCoordinates(repositoryUrl);
   if (!coordinates) return null;
 
-  const repositoryPath = `${encodeURIComponent(coordinates.owner)}/${encodeURIComponent(coordinates.repository)}`;
-  const requestOptions = {
-    headers: {
-      Accept: "application/vnd.github+json",
-      "X-GitHub-Api-Version": "2022-11-28",
-    },
-    next: { revalidate: CACHE_SECONDS },
-    signal: AbortSignal.timeout(5_000),
-  };
-
-  try {
-    const [repositoryResponse, forksResponse] = await Promise.all([
-      fetch(`${GITHUB_API_BASE}/repos/${repositoryPath}`, requestOptions),
-      fetch(
-        `${GITHUB_API_BASE}/repos/${repositoryPath}/forks?per_page=${MAX_FORKS_TO_SHOW}&sort=newest`,
-        requestOptions,
-      ),
-    ]);
-
-    if (!repositoryResponse.ok) {
-      console.error(
-        `GitHub repository lookup failed (${repositoryResponse.status}) for ${repositoryPath}`,
-      );
-      return { status: "unavailable" };
-    }
-
-    const repository = parseRepositoryStats(await repositoryResponse.json());
-    if (!repository) {
-      console.error(`GitHub returned invalid repository data for ${repositoryPath}`);
-      return { status: "unavailable" };
-    }
-
-    let forks: GitHubForkSummary[] | null = null;
-    if (forksResponse.ok) {
-      forks = parseForks(await forksResponse.json());
-      if (!forks) {
-        console.error(`GitHub returned invalid fork data for ${repositoryPath}`);
-      }
-    } else {
-      console.error(
-        `GitHub fork lookup failed (${forksResponse.status}) for ${repositoryPath}`,
-      );
-    }
-
-    return {
-      status: "available",
-      owner: coordinates.owner,
-      repository: coordinates.repository,
-      ...repository,
-      forks,
-    };
-  } catch (error) {
-    console.error(`GitHub stats request failed for ${repositoryPath}:`, error);
-    return { status: "unavailable" };
+  const repository = parseRepositoryStats(
+    await getCachedJson(`${GITHUB_API_BASE}/repos/${getRepositoryPath(coordinates)}`),
+  );
+  if (!repository) {
+    throw new Error("GitHub returned invalid repository data");
   }
+
+  return { ...coordinates, ...repository };
+}
+
+export async function getGitHubRepositoryForks(
+  coordinates: GitHubRepositoryCoordinates,
+): Promise<GitHubForkSummary[]> {
+  const query = `per_page=${MAX_FORKS_TO_SHOW}&sort=newest`;
+  const response = await getCachedJson(
+    `${GITHUB_API_BASE}/repos/${getRepositoryPath(coordinates)}/forks?${query}`,
+  );
+  return parseForks(response);
 }

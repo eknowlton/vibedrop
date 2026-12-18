@@ -1,5 +1,6 @@
 import { ExternalLink, MinusCircle, PlusCircle, Sparkles } from "lucide-react";
 import Link from "next/link";
+import { GitHubRepositoryStats } from "@/components/GitHubRepositoryStats";
 import { formatRelativeTime } from "@/lib/constants";
 import type { AppListing } from "@/lib/types";
 import { VibeToolChip } from "./TagBadge";
@@ -86,6 +87,12 @@ export function AppCard({ app, rank }: { app: AppListing; rank?: number }) {
                 <VibeToolChip key={tool} tool={tool} />
               ))}
             </div>
+
+            {app.repoUrl && (
+              <div className="mt-3">
+                <GitHubRepositoryStats repoUrl={app.repoUrl} compact />
+              </div>
+            )}
           </div>
         </div>
 
