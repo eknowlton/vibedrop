@@ -101,6 +101,10 @@ export default async function AppOpenGraphImage(props: {
   const tagline = truncateText(app.tagline, 150);
   const visibleTools = app.vibeTools.slice(0, 4);
   const scoreLabel = `${app.netScore >= 0 ? "+" : ""}${app.netScore} votes`;
+  const prosLabel = `${app.prosCount} pros`;
+  const consLabel = `${app.consCount} cons`;
+  const authorHandle = `@${app.author.handle}`;
+  const authorInitial = (app.author.name.trim().slice(0, 1) || "?").toUpperCase();
   const liveHost = getSafeHostname(app.liveUrl);
 
   return new ImageResponse(
@@ -210,7 +214,7 @@ export default async function AppOpenGraphImage(props: {
                 color: "#6ee7b7",
               }}
             >
-              {`${app.prosCount} pros`}
+              {prosLabel}
             </div>
             <div
               style={{
@@ -225,7 +229,7 @@ export default async function AppOpenGraphImage(props: {
                 color: "#fda4af",
               }}
             >
-              {`${app.consCount} cons`}
+              {consLabel}
             </div>
           </div>
         </div>
@@ -310,16 +314,27 @@ export default async function AppOpenGraphImage(props: {
                 color: "#e4e4e7",
               }}
             >
-              {app.author.name.slice(0, 1).toUpperCase()}
+              {authorInitial}
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <div
-                style={{ fontSize: 22, fontWeight: 700, color: "#ffffff" }}
+                style={{
+                  display: "flex",
+                  fontSize: 22,
+                  fontWeight: 700,
+                  color: "#ffffff",
+                }}
               >
                 {app.author.name}
               </div>
-              <div style={{ fontSize: 20, color: "#a1a1aa" }}>
-                @{app.author.handle}
+              <div
+                style={{
+                  display: "flex",
+                  fontSize: 20,
+                  color: "#a1a1aa",
+                }}
+              >
+                {authorHandle}
               </div>
             </div>
           </div>
