@@ -4,12 +4,47 @@ import type { ReactNode } from "react";
 import { GoogleAnalyticsPageView } from "@/components/GoogleAnalytics";
 import { Providers } from "@/components/Providers";
 import { GA_MEASUREMENT_ID } from "@/lib/analyticsConfig";
+import {
+  getSiteUrl,
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_TITLE,
+} from "@/lib/seo";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "VibeDrop — Community Repository for Vibe-Coded Apps",
-  description:
-    "Show off what you vibed, upvote your favorites, and rate top pros and cons.",
+  metadataBase: getSiteUrl(),
+  applicationName: SITE_NAME,
+  title: {
+    default: SITE_TITLE,
+    template: `%s | ${SITE_NAME}`,
+  },
+  description: SITE_DESCRIPTION,
+  keywords: [
+    "VibeDrop",
+    "vibe coding",
+    "vibe-coded apps",
+    "AI apps",
+    "Antigravity",
+    "Cursor",
+    "Claude Code",
+    "v0",
+    "Lovable",
+    "Bolt",
+  ],
+  openGraph: {
+    type: "website",
+    locale: "en_US",
+    url: "/",
+    siteName: SITE_NAME,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

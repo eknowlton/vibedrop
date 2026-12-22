@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { ArrowRight, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { auth } from "@/auth";
@@ -8,8 +9,31 @@ import {
   type RawFeedSearchParams,
 } from "@/lib/feedParams";
 import { listAppsPaginated } from "@/lib/repository";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: {
+    absolute: SITE_TITLE,
+  },
+  description: SITE_DESCRIPTION,
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    url: "/",
+    siteName: SITE_NAME,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
+};
 
 export default async function HomePage(props: {
   searchParams: Promise<RawFeedSearchParams>;

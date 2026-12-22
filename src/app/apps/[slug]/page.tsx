@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { ArrowLeft, Code2, ExternalLink, Pencil, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -15,8 +16,28 @@ import {
   getUserById,
   listTopProsAndCons,
 } from "@/lib/repository";
+import { buildAppSocialMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata(props: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await props.params;
+  const app = await getAppBySlugOrId(slug, null);
+
+  if (!app) {
+    return {
+      title: "App Not Found",
+      robots: {
+        index: false,
+        follow: false,
+      },
+    };
+  }
+
+  return buildAppSocialMetadata(app);
+}
 
 export default async function AppDetailPage(props: {
   params: Promise<{ slug: string }>;
