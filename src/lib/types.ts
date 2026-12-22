@@ -1,5 +1,7 @@
 import type {
   AppCategory,
+  ClaimMethod,
+  ClaimStatus,
   FeedSort,
   PointKind,
   Timeframe,
@@ -19,6 +21,13 @@ export interface UserProfile {
   createdAt: string;
 }
 
+export interface AppAuthorSummary {
+  id: string;
+  handle: string;
+  name: string;
+  avatarUrl: string | null;
+}
+
 export interface AppListing {
   id: string;
   slug: string;
@@ -31,12 +40,9 @@ export interface AppListing {
   vibeTools: VibeTool[];
   promptNotes: string | null;
   screenshots: string[];
-  author: {
-    id: string;
-    handle: string;
-    name: string;
-    avatarUrl: string | null;
-  };
+  author: AppAuthorSummary;
+  submittedBy: AppAuthorSummary | null;
+  claimedAt: string | null;
   upvotesCount: number;
   downvotesCount: number;
   netScore: number;
@@ -46,6 +52,19 @@ export interface AppListing {
   hotScore: number;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface AppClaim {
+  id: string;
+  appId: string;
+  claimant: AppAuthorSummary;
+  method: ClaimMethod;
+  verificationToken: string | null;
+  proofNote: string | null;
+  status: ClaimStatus;
+  rejectionReason: string | null;
+  createdAt: string;
+  resolvedAt: string | null;
 }
 
 export interface AppPoint {

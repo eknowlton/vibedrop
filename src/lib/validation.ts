@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { APP_CATEGORIES, POINT_KINDS, VIBE_TOOLS } from "./constants";
+import {
+  APP_CATEGORIES,
+  CLAIM_METHODS,
+  POINT_KINDS,
+  VIBE_TOOLS,
+} from "./constants";
 
 function isSafeHttpOrRelativeImageUrl(val: string): boolean {
   if (val.startsWith("/api/uploads/") || val.startsWith("/demo-previews/")) {
@@ -86,5 +91,41 @@ export const createPointSchema = z.object({
     .max(220, "Keep each pro/con concise (220 characters or fewer)"),
 });
 
+export const createClaimSchema = z
+  .object({
+    method: z.enum(CLAIM_METHODS),
+    proofNote: z
+      .string()
+      .trim()
+      .max(1000, "Proof note must be 1000 characters or fewer")
+      .optional()
+      .transform((v) => (v && v.length > 0 ? v : undefined)),
+  })
+  .superRefine((data, ctx) => {
+    if (
+      data.method === "manual" &&
+      (!data.proofNote || data.proofNote.length < 10)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["proofNote"],
+        message:
+          "Provide at least 10 characters explaining how an admin can verify your authorship",
+      });
+    }
+  });
+
+export const reviewClaimSchema = z.object({
+  decision: z.enum(["approve", "reject"]),
+  rejectionReason: z
+    .string()
+    .trim()
+    .max(500, "Rejection reason must be 500 characters or fewer")
+    .optional()
+    .transform((v) => (v && v.length > 0 ? v : undefined)),
+});
+
 export type CreateAppInput = z.infer<typeof createAppSchema>;
 export type CreatePointInput = z.infer<typeof createPointSchema>;
+export type CreateClaimInput = z.infer<typeof createClaimSchema>;
+export type ReviewClaimInput = z.infer<typeof reviewClaimSchema>;

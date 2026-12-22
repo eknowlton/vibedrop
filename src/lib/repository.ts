@@ -1,12 +1,18 @@
 import crypto from "node:crypto";
 import type { Pool, QueryResultRow } from "pg";
 import {
+  canAutoApproveGitHubClaim,
+  verifyLiveUrlClaim,
+} from "./claims";
+import {
   computeHotScore,
   DEFAULT_PAGE_SIZE,
   MAX_PAGE_SIZE,
   slugifyTitle,
   TOP_POINTS_LIMIT,
   type AppCategory,
+  type ClaimMethod,
+  type ClaimStatus,
   type PointKind,
   type Timeframe,
   type VibeTool,
@@ -16,10 +22,12 @@ import {
   canDeleteApp,
   canDeletePoint,
   canEditApp,
+  isAdmin,
   resolveEffectiveRole,
 } from "./permissions";
 import { ensureSeedData } from "./seed";
 import type {
+  AppClaim,
   AppListing,
   AppPoint,
   FeedQuery,
@@ -28,7 +36,12 @@ import type {
   UserProfile,
   UserRole,
 } from "./types";
-import type { CreateAppInput, CreatePointInput } from "./validation";
+import type {
+  CreateAppInput,
+  CreateClaimInput,
+  CreatePointInput,
+  ReviewClaimInput,
+} from "./validation";
 
 async function getReadyDb(): Promise<Pool> {
   const pool = await ensureDbSchema();
@@ -77,6 +90,18 @@ function mapAppRow(row: QueryResultRow, nowMs: number): AppListing {
       name: String(row.author_name),
       avatarUrl: row.author_avatar_url ? String(row.author_avatar_url) : null,
     },
+    submittedBy:
+      row.submitted_by_id && row.submitted_by_handle
+        ? {
+            id: String(row.submitted_by_id),
+            handle: String(row.submitted_by_handle),
+            name: String(row.submitted_by_name ?? row.submitted_by_handle),
+            avatarUrl: row.submitted_by_avatar_url
+              ? String(row.submitted_by_avatar_url)
+              : null,
+          }
+        : null,
+    claimedAt: row.claimed_at ? toIsoString(row.claimed_at) : null,
     upvotesCount,
     downvotesCount,
     netScore: upvotesCount - downvotesCount,
@@ -391,9 +416,13 @@ export async function listAppsPaginated(
        u.handle AS author_handle,
        u.name AS author_name,
        u.avatar_url AS author_avatar_url,
+       su.handle AS submitted_by_handle,
+       su.name AS submitted_by_name,
+       su.avatar_url AS submitted_by_avatar_url,
        COALESCE(v.value, 0) AS user_vote
      FROM apps a
      JOIN users u ON u.id = a.author_id
+     LEFT JOIN users su ON su.id = a.submitted_by_id
      LEFT JOIN votes v ON v.app_id = a.id AND v.user_id = ${viewerParam}
      ${whereClause}
      ORDER BY ${orderBy}
@@ -433,9 +462,13 @@ export async function getAppBySlugOrId(
        u.handle AS author_handle,
        u.name AS author_name,
        u.avatar_url AS author_avatar_url,
+       su.handle AS submitted_by_handle,
+       su.name AS submitted_by_name,
+       su.avatar_url AS submitted_by_avatar_url,
        COALESCE(v.value, 0) AS user_vote
      FROM apps a
      JOIN users u ON u.id = a.author_id
+     LEFT JOIN users su ON su.id = a.submitted_by_id
      LEFT JOIN votes v ON v.app_id = a.id AND v.user_id = $1
      WHERE a.slug = $2 OR a.id = $2
      LIMIT 1`,
@@ -473,9 +506,9 @@ export async function createApp(
     await tx.query(
       `INSERT INTO apps (
          id, slug, title, tagline, description, live_url, repo_url,
-         category, vibe_tools, prompt_notes, screenshots, author_id,
+         category, vibe_tools, prompt_notes, screenshots, author_id, submitted_by_id,
          upvotes_count, downvotes_count, pros_count, cons_count, created_at, updated_at
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11::jsonb, $12, 1, 0, 0, 0, $13, $14)`,
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11::jsonb, $12, $12, 1, 0, 0, 0, $13, $14)`,
       [
         id,
         slug,
@@ -865,4 +898,455 @@ export async function deleteAppPoint(
   });
 
   return listTopProsAndCons(appId, appAuthorId, actorId);
+}
+
+function mapClaimRow(row: QueryResultRow): AppClaim {
+  return {
+    id: String(row.id),
+    appId: String(row.app_id),
+    claimant: {
+      id: String(row.claimant_id),
+      handle: String(row.claimant_handle),
+      name: String(row.claimant_name),
+      avatarUrl: row.claimant_avatar_url ? String(row.claimant_avatar_url) : null,
+    },
+    method: String(row.method) as ClaimMethod,
+    verificationToken: row.verification_token ? String(row.verification_token) : null,
+    proofNote: row.proof_note ? String(row.proof_note) : null,
+    status: String(row.status) as ClaimStatus,
+    rejectionReason: row.rejection_reason ? String(row.rejection_reason) : null,
+    createdAt: toIsoString(row.created_at),
+    resolvedAt: row.resolved_at ? toIsoString(row.resolved_at) : null,
+  };
+}
+
+export async function listClaimsForApp(
+  appIdOrSlug: string,
+  viewerId?: string | null,
+): Promise<AppClaim[]> {
+  if (!viewerId) return [];
+  const pool = await getReadyDb();
+  const [appRes, viewer] = await Promise.all([
+    pool.query("SELECT id FROM apps WHERE id = $1 OR slug = $1 LIMIT 1", [
+      appIdOrSlug,
+    ]),
+    getUserById(viewerId),
+  ]);
+
+  if (appRes.rows.length === 0 || !viewer) return [];
+  const appId = String(appRes.rows[0].id);
+  const viewerIsAdmin = isAdmin(viewer);
+
+  const res = await pool.query(
+    `SELECT
+       c.*,
+       u.handle AS claimant_handle,
+       u.name AS claimant_name,
+       u.avatar_url AS claimant_avatar_url
+     FROM app_claims c
+     JOIN users u ON u.id = c.claimant_id
+     WHERE c.app_id = $1
+       ${viewerIsAdmin ? "" : "AND c.claimant_id = $2"}
+     ORDER BY
+       CASE WHEN c.status = 'pending' THEN 0 ELSE 1 END,
+       c.created_at DESC`,
+    viewerIsAdmin ? [appId] : [appId, viewer.id],
+  );
+
+  return res.rows.map(mapClaimRow);
+}
+
+export async function createAppClaim(
+  appIdOrSlug: string,
+  claimantId: string,
+  input: CreateClaimInput,
+): Promise<
+  | { status: "not_found" }
+  | { status: "already_author" }
+  | { status: "already_claimed" }
+  | { status: "conflict"; error: string }
+  | { status: "forbidden"; error: string }
+  | { status: "approved"; claim: AppClaim; app: AppListing }
+  | { status: "pending"; claim: AppClaim }
+> {
+  const pool = await getReadyDb();
+  const claimant = await getUserById(claimantId);
+  if (!claimant) return { status: "not_found" };
+
+  const txResult = await withTransaction(async (tx) => {
+    const appRes = await tx.query(
+      `SELECT id, author_id, repo_url, live_url, claimed_at
+       FROM apps
+       WHERE id = $1 OR slug = $1
+       LIMIT 1
+       FOR UPDATE`,
+      [appIdOrSlug],
+    );
+    if (appRes.rows.length === 0) return { status: "not_found" as const };
+
+    const appRow = appRes.rows[0];
+    const appId = String(appRow.id);
+    const currentAuthorId = String(appRow.author_id);
+    const repoUrl = appRow.repo_url ? String(appRow.repo_url) : null;
+    const isAlreadyClaimed = appRow.claimed_at !== null && appRow.claimed_at !== undefined;
+
+    if (currentAuthorId === claimantId) {
+      return { status: "already_author" as const };
+    }
+
+    if (isAlreadyClaimed && input.method !== "manual") {
+      return { status: "already_claimed" as const };
+    }
+
+    const existingPending = await tx.query(
+      "SELECT id FROM app_claims WHERE app_id = $1 AND claimant_id = $2 AND status = 'pending' LIMIT 1",
+      [appId, claimantId],
+    );
+    if (existingPending.rows.length > 0) {
+      return {
+        status: "conflict" as const,
+        error: "You already have a pending claim for this app. Complete or cancel it first.",
+      };
+    }
+
+    const claimId = `clm_${crypto.randomUUID()}`;
+    const now = new Date().toISOString();
+
+    if (input.method === "github_owner") {
+      if (!canAutoApproveGitHubClaim(claimant, repoUrl)) {
+        return {
+          status: "forbidden" as const,
+          error:
+            claimant.provider !== "github"
+              ? "Sign in with GitHub to use instant repository owner verification."
+              : !repoUrl
+                ? "This app does not have a GitHub repository URL."
+                : "Your GitHub handle does not match the repository owner. Try Live URL verification or manual review.",
+        };
+      }
+
+      await tx.query(
+        `INSERT INTO app_claims (
+           id, app_id, claimant_id, method, status, created_at, resolved_at
+         ) VALUES ($1, $2, $3, 'github_owner', 'approved', $4, $4)`,
+        [claimId, appId, claimantId, now],
+      );
+
+      await tx.query(
+        `UPDATE app_claims
+         SET status = 'rejected',
+             rejection_reason = 'App ownership was verified by another claim.',
+             resolved_at = $2
+         WHERE app_id = $1 AND status = 'pending'`,
+        [appId, now],
+      );
+
+      await tx.query(
+        "UPDATE apps SET author_id = $1, claimed_at = $2, updated_at = $2 WHERE id = $3",
+        [claimantId, now, appId],
+      );
+
+      return { status: "approved" as const, claimId, appId };
+    }
+
+    const verificationToken =
+      input.method === "well_known" || input.method === "meta_tag"
+        ? `vibedrop-${crypto.randomBytes(16).toString("hex")}`
+        : null;
+
+    await tx.query(
+      `INSERT INTO app_claims (
+         id, app_id, claimant_id, method, verification_token, proof_note, status, created_at
+       ) VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7)`,
+      [
+        claimId,
+        appId,
+        claimantId,
+        input.method,
+        verificationToken,
+        input.proofNote ?? null,
+        now,
+      ],
+    );
+
+    return { status: "pending" as const, claimId };
+  });
+
+  if (
+    txResult.status === "not_found" ||
+    txResult.status === "already_author" ||
+    txResult.status === "already_claimed" ||
+    txResult.status === "conflict" ||
+    txResult.status === "forbidden"
+  ) {
+    return txResult;
+  }
+
+  const claimRes = await pool.query(
+    `SELECT
+       c.*,
+       u.handle AS claimant_handle,
+       u.name AS claimant_name,
+       u.avatar_url AS claimant_avatar_url
+     FROM app_claims c
+     JOIN users u ON u.id = c.claimant_id
+     WHERE c.id = $1
+     LIMIT 1`,
+    [txResult.claimId],
+  );
+  const claim = mapClaimRow(claimRes.rows[0]);
+
+  if (txResult.status === "approved") {
+    const app = await getAppBySlugOrId(txResult.appId, claimantId);
+    if (!app) {
+      throw new Error("Failed to read back claimed app");
+    }
+    return { status: "approved", claim, app };
+  }
+
+  return { status: "pending", claim };
+}
+
+export async function verifyLiveClaim(
+  appIdOrSlug: string,
+  claimId: string,
+  actorId: string,
+): Promise<
+  | { status: "not_found" }
+  | { status: "forbidden"; error: string }
+  | { status: "already_claimed" }
+  | { status: "verification_failed"; reason: string }
+  | { status: "approved"; claim: AppClaim; app: AppListing }
+> {
+  const pool = await getReadyDb();
+  const res = await pool.query(
+    `SELECT
+       c.id, c.app_id, c.claimant_id, c.method, c.verification_token, c.status,
+       a.live_url, a.claimed_at
+     FROM app_claims c
+     JOIN apps a ON a.id = c.app_id
+     WHERE c.id = $1 AND (a.id = $2 OR a.slug = $2)
+     LIMIT 1`,
+    [claimId, appIdOrSlug],
+  );
+
+  if (res.rows.length === 0) return { status: "not_found" };
+  const row = res.rows[0];
+
+  if (String(row.claimant_id) !== actorId) {
+    return { status: "forbidden", error: "Only the claimant can verify this claim." };
+  }
+  if (String(row.status) !== "pending") {
+    return { status: "forbidden", error: "This claim is no longer pending." };
+  }
+  const method = String(row.method);
+  if (method !== "well_known" && method !== "meta_tag") {
+    return { status: "forbidden", error: "This claim method does not support live URL verification." };
+  }
+  if (row.claimed_at !== null && row.claimed_at !== undefined) {
+    return { status: "already_claimed" };
+  }
+
+  const token = row.verification_token ? String(row.verification_token) : "";
+  if (!token) {
+    return { status: "verification_failed", reason: "Missing verification token." };
+  }
+
+  const check = await verifyLiveUrlClaim(String(row.live_url), method, token);
+  if (!check.verified) {
+    return {
+      status: "verification_failed",
+      reason: check.reason || "Verification token was not found.",
+    };
+  }
+
+  const appId = String(row.app_id);
+  const now = new Date().toISOString();
+
+  const lockedStatus = await withTransaction(async (tx) => {
+    const appLock = await tx.query(
+      "SELECT claimed_at FROM apps WHERE id = $1 FOR UPDATE",
+      [appId],
+    );
+    if (appLock.rows.length === 0) return "not_found" as const;
+    if (appLock.rows[0].claimed_at !== null && appLock.rows[0].claimed_at !== undefined) {
+      return "already_claimed" as const;
+    }
+
+    const claimLock = await tx.query(
+      "SELECT status FROM app_claims WHERE id = $1 FOR UPDATE",
+      [claimId],
+    );
+    if (claimLock.rows.length === 0 || String(claimLock.rows[0].status) !== "pending") {
+      return "not_found" as const;
+    }
+
+    await tx.query(
+      "UPDATE app_claims SET status = 'approved', resolved_at = $1 WHERE id = $2",
+      [now, claimId],
+    );
+    await tx.query(
+      `UPDATE app_claims
+       SET status = 'rejected',
+           rejection_reason = 'App ownership was verified by another claim.',
+           resolved_at = $2
+       WHERE app_id = $1 AND id <> $3 AND status = 'pending'`,
+      [appId, now, claimId],
+    );
+    await tx.query(
+      "UPDATE apps SET author_id = $1, claimed_at = $2, updated_at = $2 WHERE id = $3",
+      [actorId, now, appId],
+    );
+    return "approved" as const;
+  });
+
+  if (lockedStatus === "not_found") return { status: "not_found" };
+  if (lockedStatus === "already_claimed") return { status: "already_claimed" };
+
+  const [claimRes, app] = await Promise.all([
+    pool.query(
+      `SELECT
+         c.*,
+         u.handle AS claimant_handle,
+         u.name AS claimant_name,
+         u.avatar_url AS claimant_avatar_url
+       FROM app_claims c
+       JOIN users u ON u.id = c.claimant_id
+       WHERE c.id = $1
+       LIMIT 1`,
+      [claimId],
+    ),
+    getAppBySlugOrId(appId, actorId),
+  ]);
+
+  if (!app || claimRes.rows.length === 0) {
+    throw new Error("Failed to read back verified claim");
+  }
+
+  return { status: "approved", claim: mapClaimRow(claimRes.rows[0]), app };
+}
+
+export async function reviewAppClaim(
+  appIdOrSlug: string,
+  claimId: string,
+  adminActorId: string,
+  input: ReviewClaimInput,
+): Promise<
+  | { status: "not_found" }
+  | { status: "forbidden" }
+  | { status: "conflict"; error: string }
+  | { status: "ok"; claim: AppClaim; app: AppListing }
+> {
+  const pool = await getReadyDb();
+  const actor = await getUserById(adminActorId);
+  if (!isAdmin(actor)) {
+    return { status: "forbidden" };
+  }
+
+  const txResult = await withTransaction(async (tx) => {
+    const res = await tx.query(
+      `SELECT c.id, c.app_id, c.claimant_id, c.status
+       FROM app_claims c
+       JOIN apps a ON a.id = c.app_id
+       WHERE c.id = $1 AND (a.id = $2 OR a.slug = $2)
+       LIMIT 1
+       FOR UPDATE OF c`,
+      [claimId, appIdOrSlug],
+    );
+
+    if (res.rows.length === 0) return { status: "not_found" as const };
+    const row = res.rows[0];
+    if (String(row.status) !== "pending") {
+      return {
+        status: "conflict" as const,
+        error: "Only pending claims can be reviewed.",
+      };
+    }
+
+    const appId = String(row.app_id);
+    const claimantId = String(row.claimant_id);
+    const now = new Date().toISOString();
+
+    if (input.decision === "approve") {
+      await tx.query(
+        `UPDATE app_claims
+         SET status = 'approved', reviewed_by_id = $1, resolved_at = $2
+         WHERE id = $3`,
+        [adminActorId, now, claimId],
+      );
+      await tx.query(
+        `UPDATE app_claims
+         SET status = 'rejected',
+             rejection_reason = 'Another claim for this app was approved.',
+             reviewed_by_id = $1,
+             resolved_at = $2
+         WHERE app_id = $3 AND id <> $4 AND status = 'pending'`,
+        [adminActorId, now, appId, claimId],
+      );
+      await tx.query(
+        "UPDATE apps SET author_id = $1, claimed_at = $2, updated_at = $2 WHERE id = $3",
+        [claimantId, now, appId],
+      );
+    } else {
+      await tx.query(
+        `UPDATE app_claims
+         SET status = 'rejected',
+             reviewed_by_id = $1,
+             rejection_reason = $2,
+             resolved_at = $3
+         WHERE id = $4`,
+        [adminActorId, input.rejectionReason ?? null, now, claimId],
+      );
+    }
+
+    return { status: "ok" as const, appId };
+  });
+
+  if (txResult.status !== "ok") return txResult;
+
+  const [claimRes, app] = await Promise.all([
+    pool.query(
+      `SELECT
+         c.*,
+         u.handle AS claimant_handle,
+         u.name AS claimant_name,
+         u.avatar_url AS claimant_avatar_url
+       FROM app_claims c
+       JOIN users u ON u.id = c.claimant_id
+       WHERE c.id = $1
+       LIMIT 1`,
+      [claimId],
+    ),
+    getAppBySlugOrId(txResult.appId, adminActorId),
+  ]);
+
+  if (!app || claimRes.rows.length === 0) {
+    throw new Error("Failed to read back reviewed claim");
+  }
+
+  return { status: "ok", claim: mapClaimRow(claimRes.rows[0]), app };
+}
+
+export async function cancelPendingClaim(
+  appIdOrSlug: string,
+  claimId: string,
+  actorId: string,
+): Promise<"deleted" | "not_found" | "forbidden"> {
+  const pool = await getReadyDb();
+  const res = await pool.query(
+    `SELECT c.id, c.claimant_id, c.status
+     FROM app_claims c
+     JOIN apps a ON a.id = c.app_id
+     WHERE c.id = $1 AND (a.id = $2 OR a.slug = $2)
+     LIMIT 1`,
+    [claimId, appIdOrSlug],
+  );
+  if (res.rows.length === 0) return "not_found";
+  const row = res.rows[0];
+  if (String(row.claimant_id) !== actorId || String(row.status) !== "pending") {
+    return "forbidden";
+  }
+
+  await pool.query("DELETE FROM app_claims WHERE id = $1", [claimId]);
+  return "deleted";
 }

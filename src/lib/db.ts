@@ -125,6 +125,9 @@ async function isSchemaAlreadyPresent(pool: Pool): Promise<boolean> {
     has_users_role: boolean;
     has_points: boolean;
     has_uploads: boolean;
+    has_apps_claimed_at: boolean;
+    has_apps_submitted_by: boolean;
+    has_app_claims: boolean;
   }>(`
     SELECT
       EXISTS (
@@ -132,10 +135,26 @@ async function isSchemaAlreadyPresent(pool: Pool): Promise<boolean> {
         WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'role'
       ) AS has_users_role,
       to_regclass('public.app_points') IS NOT NULL AS has_points,
-      to_regclass('public.uploaded_images') IS NOT NULL AS has_uploads
+      to_regclass('public.uploaded_images') IS NOT NULL AS has_uploads,
+      EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'apps' AND column_name = 'claimed_at'
+      ) AS has_apps_claimed_at,
+      EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'apps' AND column_name = 'submitted_by_id'
+      ) AS has_apps_submitted_by,
+      to_regclass('public.app_claims') IS NOT NULL AS has_app_claims
   `);
   const row = res.rows[0];
-  return Boolean(row?.has_users_role && row?.has_points && row?.has_uploads);
+  return Boolean(
+    row?.has_users_role &&
+      row?.has_points &&
+      row?.has_uploads &&
+      row?.has_apps_claimed_at &&
+      row?.has_apps_submitted_by &&
+      row?.has_app_claims,
+  );
 }
 
 async function runSchemaMigrations(pool: Pool): Promise<void> {
@@ -183,6 +202,23 @@ async function runSchemaMigrations(pool: Pool): Promise<void> {
 
     ALTER TABLE apps ADD COLUMN IF NOT EXISTS pros_count INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE apps ADD COLUMN IF NOT EXISTS cons_count INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE apps ADD COLUMN IF NOT EXISTS submitted_by_id TEXT REFERENCES users(id) ON DELETE SET NULL;
+    ALTER TABLE apps ADD COLUMN IF NOT EXISTS claimed_at TIMESTAMPTZ;
+    UPDATE apps SET submitted_by_id = author_id WHERE submitted_by_id IS NULL;
+
+    CREATE TABLE IF NOT EXISTS app_claims (
+      id TEXT PRIMARY KEY,
+      app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+      claimant_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      method TEXT NOT NULL CHECK (method IN ('github_owner', 'well_known', 'meta_tag', 'manual')),
+      verification_token TEXT,
+      proof_note TEXT,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+      reviewed_by_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      rejection_reason TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      resolved_at TIMESTAMPTZ
+    );
 
     CREATE TABLE IF NOT EXISTS votes (
       app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
@@ -225,6 +261,8 @@ async function runSchemaMigrations(pool: Pool): Promise<void> {
     CREATE INDEX IF NOT EXISTS idx_app_points_top ON app_points (app_id, kind, (upvotes_count - downvotes_count) DESC, upvotes_count DESC, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_point_votes_user ON point_votes (user_id);
     CREATE INDEX IF NOT EXISTS idx_votes_user_id ON votes (user_id);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_app_claims_pending_unique ON app_claims (app_id, claimant_id) WHERE status = 'pending';
+    CREATE INDEX IF NOT EXISTS idx_app_claims_app_status ON app_claims (app_id, status, created_at DESC);
   `);
 }
 

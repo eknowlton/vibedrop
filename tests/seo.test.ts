@@ -28,6 +28,8 @@ const SAMPLE_APP: AppListing = {
     name: "Maya Chen",
     avatarUrl: null,
   },
+  submittedBy: null,
+  claimedAt: null,
   upvotesCount: 42,
   downvotesCount: 2,
   netScore: 40,

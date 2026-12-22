@@ -72,7 +72,7 @@ describe("PostgreSQL Repository flows", () => {
     resetSeedStateForTests();
     const pool = await ensureDbSchema();
     await pool.query(
-      "TRUNCATE TABLE point_votes, app_points, votes, apps, users, uploaded_images RESTART IDENTITY CASCADE",
+      "TRUNCATE TABLE app_claims, point_votes, app_points, votes, apps, users, uploaded_images RESTART IDENTITY CASCADE",
     );
   });
 

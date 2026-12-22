@@ -28,6 +28,17 @@ export type VibeTool = (typeof VIBE_TOOLS)[number];
 export const POINT_KINDS = ["pro", "con"] as const;
 export type PointKind = (typeof POINT_KINDS)[number];
 
+export const CLAIM_METHODS = [
+  "github_owner",
+  "well_known",
+  "meta_tag",
+  "manual",
+] as const;
+export type ClaimMethod = (typeof CLAIM_METHODS)[number];
+
+export const CLAIM_STATUSES = ["pending", "approved", "rejected"] as const;
+export type ClaimStatus = (typeof CLAIM_STATUSES)[number];
+
 export const TOP_POINTS_LIMIT = 5;
 
 export const FEED_SORTS = ["hot", "top", "new"] as const;
