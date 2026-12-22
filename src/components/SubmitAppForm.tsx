@@ -155,7 +155,7 @@ export function SubmitAppForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="space-y-6 rounded-3xl border border-zinc-800 bg-zinc-900/60 p-6 sm:p-8"
+      className="space-y-6 rounded-3xl border border-zinc-800 bg-zinc-900/60 p-4 sm:p-8"
     >
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="sm:col-span-2">
@@ -169,7 +169,7 @@ export function SubmitAppForm({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="e.g. PromptDiff Studio"
-            className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:border-violet-500 focus:outline-none"
+            className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-base text-white placeholder:text-zinc-500 focus:border-violet-500 focus:outline-none sm:text-sm"
           />
         </div>
 
@@ -184,7 +184,7 @@ export function SubmitAppForm({
             value={tagline}
             onChange={(e) => setTagline(e.target.value)}
             placeholder="What does it do in one punchy sentence?"
-            className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:border-violet-500 focus:outline-none"
+            className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-base text-white placeholder:text-zinc-500 focus:border-violet-500 focus:outline-none sm:text-sm"
           />
         </div>
 
@@ -198,7 +198,7 @@ export function SubmitAppForm({
             value={liveUrl}
             onChange={(e) => setLiveUrl(e.target.value)}
             placeholder="https://your-app.vercel.app"
-            className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:border-violet-500 focus:outline-none"
+            className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-base text-white placeholder:text-zinc-500 focus:border-violet-500 focus:outline-none sm:text-sm"
           />
         </div>
 
@@ -211,7 +211,7 @@ export function SubmitAppForm({
             value={repoUrl}
             onChange={(e) => setRepoUrl(e.target.value)}
             placeholder="https://github.com/you/repo"
-            className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:border-violet-500 focus:outline-none"
+            className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-base text-white placeholder:text-zinc-500 focus:border-violet-500 focus:outline-none sm:text-sm"
           />
         </div>
 
@@ -222,7 +222,7 @@ export function SubmitAppForm({
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value as AppCategory)}
-            className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-white focus:border-violet-500 focus:outline-none"
+            className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-base text-white focus:border-violet-500 focus:outline-none sm:text-sm"
           >
             {APP_CATEGORIES.map((cat) => (
               <option key={cat} value={cat}>
@@ -268,7 +268,7 @@ export function SubmitAppForm({
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Share what problem it solves, cool features, or what kind of feedback you want from the community."
-            className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:border-violet-500 focus:outline-none"
+            className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-base text-white placeholder:text-zinc-500 focus:border-violet-500 focus:outline-none sm:text-sm"
           />
         </div>
 
@@ -283,7 +283,7 @@ export function SubmitAppForm({
             value={promptNotes}
             onChange={(e) => setPromptNotes(e.target.value)}
             placeholder="How did you prompt it? Any wild tricks, favorite prompts, or lessons learned?"
-            className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:border-violet-500 focus:outline-none"
+            className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-base text-white placeholder:text-zinc-500 focus:border-violet-500 focus:outline-none sm:text-sm"
           />
         </div>
 
@@ -316,7 +316,7 @@ export function SubmitAppForm({
                 value={imageUrlInput}
                 onChange={(e) => setImageUrlInput(e.target.value)}
                 placeholder="Or paste an image URL (https://...)"
-                className="flex-1 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-violet-500 focus:outline-none"
+                className="flex-1 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-base text-white placeholder:text-zinc-500 focus:border-violet-500 focus:outline-none sm:text-sm"
               />
               <button
                 type="button"
@@ -363,12 +363,12 @@ export function SubmitAppForm({
         </div>
       )}
 
-      <div className="flex items-center justify-end gap-3 border-t border-zinc-800 pt-5">
+      <div className="flex flex-col-reverse items-stretch justify-end gap-3 border-t border-zinc-800 pt-5 sm:flex-row sm:items-center">
         {isEdit && (
           <button
             type="button"
             onClick={() => router.push(`/apps/${initialApp!.slug}`)}
-            className="rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-2.5 text-sm font-semibold text-zinc-300 transition hover:border-zinc-500 hover:text-white"
+            className="min-h-[44px] rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-2.5 text-sm font-semibold text-zinc-300 transition hover:border-zinc-500 hover:text-white"
           >
             Cancel
           </button>
@@ -376,7 +376,7 @@ export function SubmitAppForm({
         <button
           type="submit"
           disabled={submitting || uploading}
-          className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-violet-600/25 transition hover:bg-violet-500 disabled:opacity-60"
+          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-violet-600/25 transition hover:bg-violet-500 disabled:opacity-60"
         >
           {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
           <span>

@@ -97,7 +97,7 @@ export function VoteControl({
     orientation === "horizontal"
       ? "inline-flex items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900/90 p-1"
       : orientation === "responsive"
-        ? "flex flex-row items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900/90 p-1 md:flex-col md:gap-0.5 md:p-1.5"
+        ? "flex flex-row items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900/90 p-1 sm:flex-col sm:gap-0.5 sm:p-1.5"
         : "flex flex-col items-center gap-0.5 rounded-xl border border-zinc-800 bg-zinc-900/90 p-1.5";
 
   return (
@@ -110,7 +110,7 @@ export function VoteControl({
         onClick={() => handleVote(1)}
         aria-label="Upvote app"
         aria-pressed={userVote === 1}
-        className={`rounded-lg p-1.5 transition ${
+        className={`inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg p-1.5 transition sm:min-h-0 sm:min-w-0 ${
           userVote === 1
             ? "bg-emerald-500/20 text-emerald-400 ring-1 ring-emerald-500/40"
             : "text-zinc-400 hover:bg-zinc-800 hover:text-emerald-400"
@@ -138,7 +138,7 @@ export function VoteControl({
         onClick={() => handleVote(-1)}
         aria-label="Downvote app"
         aria-pressed={userVote === -1}
-        className={`rounded-lg p-1.5 transition ${
+        className={`inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg p-1.5 transition sm:min-h-0 sm:min-w-0 ${
           userVote === -1
             ? "bg-rose-500/20 text-rose-400 ring-1 ring-rose-500/40"
             : "text-zinc-400 hover:bg-zinc-800 hover:text-rose-400"

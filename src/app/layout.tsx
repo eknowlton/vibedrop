@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import type { ReactNode } from "react";
 import { GoogleAnalyticsPageView } from "@/components/GoogleAnalytics";
@@ -12,6 +12,13 @@ import {
 } from "@/lib/seo";
 import "./globals.css";
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#09090b",
+};
+
 export const metadata: Metadata = {
   metadataBase: getSiteUrl(),
   applicationName: SITE_NAME,
@@ -20,6 +27,14 @@ export const metadata: Metadata = {
     template: `%s | ${SITE_NAME}`,
   },
   description: SITE_DESCRIPTION,
+  appleWebApp: {
+    capable: true,
+    title: SITE_NAME,
+    statusBarStyle: "black-translucent",
+  },
+  formatDetection: {
+    telephone: false,
+  },
   keywords: [
     "VibeDrop",
     "vibe coding",
@@ -50,7 +65,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className="dark">
-      <body className="min-h-screen bg-zinc-950 text-zinc-100 selection:bg-violet-500/30">
+      <body className="min-h-screen overflow-x-clip bg-zinc-950 text-zinc-100 selection:bg-violet-500/30">
         <Script id="google-analytics-init" strategy="beforeInteractive">
           {`
             window.dataLayer = window.dataLayer || [];
@@ -66,7 +81,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         />
         <GoogleAnalyticsPageView />
         <Providers>
-          <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">{children}</main>
+          <main className="mx-auto max-w-6xl px-3.5 py-5 pb-safe sm:px-6 sm:py-8">
+            {children}
+          </main>
         </Providers>
       </body>
     </html>

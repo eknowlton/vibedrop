@@ -63,7 +63,7 @@ export function SignInPanel({ providers, callbackUrl }: SignInPanelProps) {
   }
 
   return (
-    <div className="mx-auto max-w-md space-y-6 rounded-3xl border border-zinc-800 bg-zinc-900/70 p-6 shadow-2xl sm:p-8">
+    <div className="mx-auto max-w-md space-y-6 rounded-3xl border border-zinc-800 bg-zinc-900/70 p-5 shadow-2xl sm:p-8">
       <div className="space-y-2 text-center">
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white">
           <Sparkles className="h-6 w-6" />
@@ -136,7 +136,7 @@ export function SignInPanel({ providers, callbackUrl }: SignInPanelProps) {
                 value={handle}
                 onChange={(e) => setHandle(e.target.value)}
                 placeholder="yourhandle"
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-violet-500 focus:outline-none"
+                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-base text-white placeholder:text-zinc-500 focus:border-violet-500 focus:outline-none sm:py-2 sm:text-sm"
               />
             </div>
 
@@ -149,7 +149,7 @@ export function SignInPanel({ providers, callbackUrl }: SignInPanelProps) {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Your Name"
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-violet-500 focus:outline-none"
+                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-base text-white placeholder:text-zinc-500 focus:border-violet-500 focus:outline-none sm:py-2 sm:text-sm"
               />
             </div>
 
@@ -158,7 +158,7 @@ export function SignInPanel({ providers, callbackUrl }: SignInPanelProps) {
             <button
               type="submit"
               disabled={busy}
-              className="w-full rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-500 disabled:opacity-60"
+              className="min-h-[44px] w-full rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-500 disabled:opacity-60"
             >
               {busy ? "Signing in..." : "Continue with Preview Handle"}
             </button>

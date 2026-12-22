@@ -142,7 +142,7 @@ function PointColumn({
 
   return (
     <div
-      className={`flex flex-col justify-between gap-4 rounded-2xl border p-5 ${
+      className={`flex flex-col justify-between gap-4 rounded-2xl border p-4 sm:p-5 ${
         isPro
           ? "border-emerald-500/25 bg-emerald-500/[0.03]"
           : "border-rose-500/25 bg-rose-500/[0.03]"
@@ -190,7 +190,7 @@ function PointColumn({
                   />
 
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm leading-snug text-zinc-100">
+                    <p className="break-words text-sm leading-snug text-zinc-100">
                       <span
                         className={`mr-1.5 text-xs font-bold ${
                           isPro ? "text-emerald-400" : "text-rose-400"
@@ -246,12 +246,12 @@ function PointColumn({
                   ? "Add a pro (e.g. Fast keyboard UX)..."
                   : "Add a con (e.g. Slow on mobile Safari)..."
               }
-              className="min-w-0 flex-1 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white placeholder:text-zinc-500 focus:border-violet-500 focus:outline-none"
+              className="min-w-0 flex-1 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-base text-white placeholder:text-zinc-500 focus:border-violet-500 focus:outline-none sm:text-xs"
             />
             <button
               type="submit"
               disabled={submitting}
-              className={`inline-flex shrink-0 items-center gap-1 rounded-xl px-3 py-2 text-xs font-bold text-white transition disabled:opacity-50 ${
+              className={`inline-flex min-h-[42px] shrink-0 items-center gap-1 rounded-xl px-3.5 py-2 text-xs font-bold text-white transition disabled:opacity-50 sm:min-h-0 sm:px-3 ${
                 isPro
                   ? "bg-emerald-600 hover:bg-emerald-500"
                   : "bg-rose-600 hover:bg-rose-500"

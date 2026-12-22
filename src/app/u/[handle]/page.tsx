@@ -49,18 +49,18 @@ export default async function MakerProfilePage(props: {
         <span>Back to feed</span>
       </Link>
 
-      <section className="flex flex-col justify-between gap-6 rounded-3xl border border-zinc-800 bg-zinc-900/60 p-6 sm:flex-row sm:items-center sm:p-8">
+      <section className="flex flex-col justify-between gap-6 rounded-3xl border border-zinc-800 bg-zinc-900/60 p-5 sm:flex-row sm:items-center sm:p-8">
         <div className="flex items-center gap-4">
           {profile.avatarUrl ? (
             <img
               src={profile.avatarUrl}
               alt={profile.name}
-              className="h-16 w-16 rounded-2xl border border-zinc-700 bg-zinc-800 object-cover"
+              className="h-14 w-14 shrink-0 rounded-2xl border border-zinc-700 bg-zinc-800 object-cover sm:h-16 sm:w-16"
             />
           ) : null}
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-extrabold text-white">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="break-words text-xl font-extrabold text-white sm:text-2xl">
                 {profile.name}
               </h1>
               <span className="rounded-md border border-zinc-700 bg-zinc-800 px-2 py-0.5 text-[11px] font-semibold uppercase text-zinc-300">
@@ -81,7 +81,7 @@ export default async function MakerProfilePage(props: {
           </div>
         </div>
 
-        <div className="flex gap-3">
+        <div className="grid grid-cols-2 gap-3 sm:flex">
           <div className="rounded-2xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-center">
             <div className="flex items-center justify-center gap-1 text-lg font-bold text-white">
               <Rocket className="h-4 w-4 text-violet-400" />

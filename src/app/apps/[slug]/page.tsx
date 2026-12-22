@@ -104,7 +104,7 @@ export default async function AppDetailPage(props: {
         )}
       </div>
 
-      <header className="rounded-3xl border border-zinc-800 bg-zinc-900/60 p-6 sm:p-8">
+      <header className="rounded-3xl border border-zinc-800 bg-zinc-900/60 p-5 sm:p-8">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-3 sm:flex sm:flex-row sm:items-start sm:gap-5">
           <div className="order-3 col-start-2 self-start justify-self-end sm:order-none">
             <VoteControl
@@ -129,10 +129,10 @@ export default async function AppDetailPage(props: {
                 </span>
               </div>
 
-              <h1 className="order-2 col-start-1 self-center text-2xl font-extrabold tracking-tight text-white sm:order-none sm:text-3xl">
+              <h1 className="order-2 col-start-1 self-center break-words text-2xl font-extrabold tracking-tight text-white sm:order-none sm:text-3xl">
                 {app.title}
               </h1>
-              <p className="order-4 col-span-2 text-base text-zinc-300 sm:order-none">
+              <p className="order-4 col-span-2 break-words text-base text-zinc-300 sm:order-none">
                 {app.tagline}
               </p>
             </div>
@@ -177,13 +177,13 @@ export default async function AppDetailPage(props: {
                 </div>
               </Link>
 
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
                 {app.repoUrl && (
                   <a
                     href={app.repoUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-2.5 text-sm font-semibold text-zinc-200 transition hover:border-zinc-500 hover:text-white"
+                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-2.5 text-sm font-semibold text-zinc-200 transition hover:border-zinc-500 hover:text-white sm:flex-initial"
                   >
                     <Code2 className="h-4 w-4" />
                     <span>Source Repo</span>
@@ -193,7 +193,7 @@ export default async function AppDetailPage(props: {
                   href={app.liveUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-violet-600/25 transition hover:bg-violet-500"
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-violet-600/25 transition hover:bg-violet-500 sm:flex-initial"
                 >
                   <span>Open Live App</span>
                   <ExternalLink className="h-4 w-4" />

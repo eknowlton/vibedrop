@@ -70,17 +70,17 @@ export function AppCard({ app, rank }: { app: AppListing; rank?: number }) {
             )}
             <Link
               href={`/apps/${app.slug}`}
-              className="text-lg font-bold tracking-tight text-white transition hover:text-violet-300"
+              className="min-w-0 break-words text-lg font-bold tracking-tight text-white transition hover:text-violet-300"
             >
               {app.title}
             </Link>
-            <span className="inline-flex items-center rounded-lg border border-violet-500/30 bg-violet-500/10 px-2 py-0.5 text-[11px] font-semibold text-violet-300">
+            <span className="inline-flex shrink-0 items-center rounded-lg border border-violet-500/30 bg-violet-500/10 px-2 py-0.5 text-[11px] font-semibold text-violet-300">
               {app.category}
             </span>
           </div>
 
           <div className="order-4 col-span-2 min-w-0 sm:order-none">
-            <p className="line-clamp-2 text-sm text-zinc-300 sm:mt-1">{app.tagline}</p>
+            <p className="line-clamp-2 break-words text-sm text-zinc-300 sm:mt-1">{app.tagline}</p>
 
             <div className="mt-3 flex flex-wrap items-center gap-1.5">
               {app.vibeTools.map((tool) => (

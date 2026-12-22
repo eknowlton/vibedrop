@@ -136,9 +136,9 @@ export function FeedExplorer({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-4">
+      <div className="flex flex-col gap-3.5 rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-3.5 sm:gap-4 sm:p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="inline-flex rounded-xl border border-zinc-800 bg-zinc-950 p-1">
+          <div className="grid w-full grid-cols-3 rounded-xl border border-zinc-800 bg-zinc-950 p-1 sm:inline-flex sm:w-auto">
             {SORT_OPTIONS.map((opt) => {
               const Icon = opt.icon;
               const active = sort === opt.id;
@@ -147,7 +147,7 @@ export function FeedExplorer({
                   key={opt.id}
                   type="button"
                   onClick={() => updateSort(opt.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-sm font-semibold transition ${
+                  className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition sm:min-h-0 sm:px-3.5 ${
                     active
                       ? "bg-zinc-800 text-white shadow-sm"
                       : "text-zinc-400 hover:text-zinc-200"
@@ -172,7 +172,7 @@ export function FeedExplorer({
                 value={search}
                 onChange={(e) => updateSearch(e.target.value)}
                 placeholder="Search apps, makers, tags..."
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 py-2 pl-9 pr-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 focus:outline-none"
+                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 py-2.5 pl-9 pr-3 text-base text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 focus:outline-none sm:py-2 sm:text-sm"
               />
             </div>
 
@@ -180,7 +180,7 @@ export function FeedExplorer({
               aria-label="Filter by AI tool"
               value={tool}
               onChange={(e) => updateTool(e.target.value)}
-              className="rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-200 focus:border-violet-500 focus:outline-none"
+              className="rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-base text-zinc-200 focus:border-violet-500 focus:outline-none sm:py-2 sm:text-sm"
             >
               <option value="all">All AI tools</option>
               {VIBE_TOOLS.map((t) => (
@@ -193,14 +193,14 @@ export function FeedExplorer({
         </div>
 
         {sort === "top" && (
-          <div className="flex flex-wrap items-center gap-2 border-t border-zinc-800/70 pt-3">
-            <span className="text-xs font-semibold text-zinc-400">Window:</span>
+          <div className="flex flex-nowrap items-center gap-2 overflow-x-auto border-t border-zinc-800/70 pt-3 no-scrollbar sm:flex-wrap sm:overflow-visible">
+            <span className="shrink-0 text-xs font-semibold text-zinc-400">Window:</span>
             {TOP_TIMEFRAMES.map((tf) => (
               <button
                 key={tf.id}
                 type="button"
                 onClick={() => updateTimeframe(tf.id)}
-                className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:px-2.5 sm:py-1 ${
                   timeframe === tf.id
                     ? "bg-amber-500/20 text-amber-300 ring-1 ring-amber-500/40"
                     : "border border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
@@ -212,11 +212,11 @@ export function FeedExplorer({
           </div>
         )}
 
-        <div className="flex flex-wrap gap-2">
+        <div className="-mx-1 flex flex-nowrap gap-2 overflow-x-auto px-1 pb-0.5 no-scrollbar sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
           <button
             type="button"
             onClick={() => updateCategory("all")}
-            className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+            className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition sm:px-3 sm:py-1 ${
               category === "all"
                 ? "bg-violet-600 text-white"
                 : "border border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
@@ -229,7 +229,7 @@ export function FeedExplorer({
               key={cat}
               type="button"
               onClick={() => updateCategory(cat)}
-              className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+              className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition sm:px-3 sm:py-1 ${
                 category === cat
                   ? "bg-violet-600 text-white"
                   : "border border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
